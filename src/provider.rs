@@ -75,12 +75,19 @@ impl ModelProvider for Config {
             let key = env::var(&self.key_env)
                 .ok()
                 .filter(|s| !s.trim().is_empty())
-                .ok_or("missing model key environment variable")?;
+                .ok_or(
+                    "missing model key environment variable, see mzkpi config or use --random",
+                )?;
             req = req.bearer_auth(key);
         }
         let mut res = req.send().await.map_err(network)?;
         if !res.status().is_success() {
-            return Err("model HTTP error");
+            return Err(match res.status().as_u16() {
+                400 | 422 => "model rejected request, check Chat Completions tool support",
+                401 | 403 => "model authentication failed, check key_env",
+                429 => "model rate limited",
+                _ => "model HTTP error",
+            });
         }
         let mut body = Vec::new();
         while let Some(chunk) = res.chunk().await.map_err(network)? {

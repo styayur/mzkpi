@@ -1,3 +1,7 @@
+# Resonance verification
+
+Windows GNU, isolated Unicode folder, two Windows WAV files. Published mzk Alpha 2 passed local dry-run but rejected official mpv v0.42.0 during its version check. Test Alpha 3 separately. Loopback model responses and fixture executables exercise protocol only. For speaker acceptance play a known recording, close the launching terminal, listen for continuity, pause and resume from a second terminal, replace the song and let it end. Record audibility separately from IPC confirmation.
+
 # Verification · Genesis Preview
 
 Windows GNU x86-64, PowerShell 7.7. Isolated real mzk release probe details in [compatibility](MZK_COMPATIBILITY.md). Native shuffle through mzkPi reached a missing player error. The initial CLI test exposed a global JSON flag conflict with subcommands. The corrected suite retains that case.

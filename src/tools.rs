@@ -21,12 +21,61 @@ pub struct Mzk<'a> {
     pub online: bool,
 }
 impl Mzk<'_> {
+    pub async fn player_version(&self) -> Result<String> {
+        let path = executable("MZK_MPV", "mpv").ok_or("mpv missing, set MZK_MPV to mpv >= 0.40")?;
+        let probe = |flag: &'static str| {
+            let mut c = tokio::process::Command::new(&path);
+            c.args(["--no-config", flag])
+                .stdin(Stdio::null())
+                .env_remove("OPENAI_API_KEY")
+                .env_remove("JAMENDO_CLIENT_ID")
+                .kill_on_drop(true);
+            if !self.cfg.key_env.is_empty() {
+                c.env_remove(&self.cfg.key_env);
+            }
+            async move {
+                let out = tokio::time::timeout(Duration::from_secs(5), c.output())
+                    .await
+                    .map_err(|_| "mpv probe timeout")?
+                    .map_err(|_| "cannot run mpv")?;
+                if !out.status.success() {
+                    return Err("mpv probe failed");
+                }
+                Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+            }
+        };
+        let info = probe("--version").await?;
+        let v = info
+            .lines()
+            .find_map(|line| line.strip_prefix("mpv ")?.split_whitespace().next())
+            .ok_or("unknown mpv version")?;
+        if v.starts_with('v') && self.run(&["--version"]).await?.trim() == "mzk 0.1.0-alpha.2" {
+            return Err("mzk Alpha 2 rejects mpv v-prefixed versions, use mzk Alpha 3");
+        }
+        let mut parts = v.strip_prefix('v').unwrap_or(v).split('.');
+        if parts
+            .next()
+            .and_then(|n| n.parse::<u32>().ok())
+            .zip(parts.next().and_then(|n| n.parse::<u32>().ok()))
+            .is_none_or(|pair| pair < (0, 40))
+        {
+            return Err("requires mpv >= 0.40");
+        }
+        let options = probe("--list-options").await?;
+        if !options.contains("--input-ipc-server") || !options.contains("--audio-device") {
+            return Err("mpv missing IPC or audio options");
+        }
+        Ok(v.into())
+    }
     async fn run(&self, args: &[&str]) -> Result<String> {
         let mut cmd = tokio::process::Command::new(
             executable("MZKPI_MZK", "mzk").ok_or("mzk missing or path invalid")?,
         );
         if !self.cfg.key_env.is_empty() {
             cmd.env_remove(&self.cfg.key_env);
+        }
+        if args[0] != "p" {
+            cmd.env_remove("JAMENDO_CLIENT_ID");
         }
         cmd.env_remove("OPENAI_API_KEY")
             .stdin(Stdio::null())
@@ -46,11 +95,12 @@ impl Mzk<'_> {
         }
         String::from_utf8(out.stdout).map_err(|_| "invalid mzk output")
     }
-    pub async fn probe(&self) -> Result<()> {
-        if self.run(&["--version"]).await?.trim() != "mzk 0.1.0-alpha.2" {
-            return Err("requires mzk 0.1.0-alpha.2");
+    pub async fn probe(&self) -> Result<String> {
+        let version = self.run(&["--version"]).await?;
+        match version.trim() {
+            "mzk 0.1.0-alpha.2" | "mzk 0.1.0-alpha.3" => Ok(version.trim()[4..].into()),
+            _ => Err("requires mzk 0.1.0-alpha.2 or 0.1.0-alpha.3"),
         }
-        Ok(())
     }
     async fn catalog(&self, q: &str) -> Result<Vec<Row>> {
         music::parse(&self.run(&query(vec!["local"], q)).await?)
@@ -135,7 +185,29 @@ impl Tools for Mzk<'_> {
             return Ok(json!({"count":self.catalog(q).await?.len()}));
         }
         if self.dry && name != "get_player_status" {
-            return Ok(json!({"planned":name,"query":q}));
+            let checked = match name {
+                "shuffle_music" | "discover_music" | "play_track" => {
+                    let rows = self.catalog(q).await?;
+                    music::choose(
+                        &rows,
+                        recent,
+                        (name == "play_track").then_some(q),
+                        &mut rand::rng(),
+                    )?;
+                    "local candidates"
+                }
+                "jamendo_music" => "authorization only",
+                _ => {
+                    let state = self.run(&["player", "status"]).await?;
+                    match state.trim() {
+                        "playing" | "paused" => (),
+                        "stopped" if name == "stop_music" => (),
+                        _ => return Err("player unavailable"),
+                    };
+                    "player state"
+                }
+            };
+            return Ok(json!({"planned":name,"query":q,"checked":checked}));
         }
         let mut picked = None;
         let number;

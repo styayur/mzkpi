@@ -11,7 +11,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - name: Check and build
@@ -23,7 +23,7 @@ jobs:
           cargo test --locked --workspace
           cargo build --release --locked
           python package.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: github.event_name != 'workflow_dispatch'
         with:
           name: ${{ matrix.os }}
@@ -37,6 +37,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test "$GITHUB_REF_NAME" = v0.1.0-alpha.1
+          test "$GITHUB_REF_NAME" = "$(python package.py --tag)"
           gh release download "$GITHUB_REF_NAME"
           python package.py --verify

@@ -4,7 +4,11 @@ import hashlib, json, pathlib, shutil, subprocess, sys, tarfile, zipfile
 Path = pathlib.Path
 win = sys.platform == "win32"
 exe = "mzkpi.exe" if win else "mzkpi"
-version = "0.1.0-alpha.1"
+import tomllib
+version = tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"]
+if "--tag" in sys.argv:
+    print("v"+version)
+    sys.exit()
 name = f"mzkpi-{version}-" + ("windows-x86_64.zip" if win else "linux-x86_64.tar.gz")
 archive = Path(name)
 files = ["README.md", "README.zh-CN.md", "LICENSE", "config.example.json"]

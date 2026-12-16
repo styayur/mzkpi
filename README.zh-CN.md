@@ -1,4 +1,4 @@
-# mzkPi · Genesis 预览版
+# mzkPi · Resonance
 
 [下载](https://github.com/styayur/mzkpi/releases) · [English](README.md)
 
@@ -24,10 +24,12 @@ mzkpi --json -p "暂停"
 mzkpi
 ```
 
-交互支持 /help、/model、/status、/clear、/exit。保留最近五条播放请求及最新筛选词。模型会收到请求和策略文本。预演可能调用模型和查询曲库，但不会更改播放状态。
+交互支持 /random, /help、/model、/status、/clear、/exit。保留最近五条播放请求及最新筛选词。模型会收到请求和策略文本。预演可能调用模型和查询曲库，但不会更改播放状态。
 
 ## 工具边界
 
 支持本地搜索计数、唯一标题精确点歌、按字面条件全库随机、状态、暂停、继续和停止。探索模式在前 40 条内抽样，尽量排除近期八条点歌和探索记录，近期艺术家权重降到四分之一。曲库变化可能影响编号，不保证情绪、人声或 BPM。每次播放一首，不支持跳曲。
 
 仅在设置 JAMENDO_CLIENT_ID 且传入 --online 时允许 Jamendo 模糊点歌，限个人非商业使用，请阅读 [音源条件](https://github.com/styayur/mzk/blob/main/docs/PROVIDER.md)。真实模型、在线串流和扬声器输出尚未验证。参见[验证记录](docs/VERIFICATION.md)和[自定义策略](docs/SKILLS.md)。
+
+mpv 版本以 v 开头时请使用 mzk 0.1.0-alpha.3。doctor 检查 IPC 和音频选项。预演会检查本地候选，--random 完全跳过模型配置。

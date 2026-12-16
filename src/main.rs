@@ -76,11 +76,15 @@ async fn run(cli: Cli) -> Result<()> {
     {
         return Err("unexpected options for subcommand");
     }
-    let cfg = Config::load()?;
+    let cfg = if cli.random {
+        Config::default()
+    } else {
+        Config::load()?
+    };
     let t = Mzk {
         cfg: &cfg,
         dry: cli.dry_run,
-        online: cli.online && env::var_os("JAMENDO_CLIENT_ID").is_some(),
+        online: cli.online && env::var("JAMENDO_CLIENT_ID").is_ok_and(|s| !s.trim().is_empty()),
     };
     let show = |v| emit(v, cli.json);
     match cli.command {
@@ -89,10 +93,11 @@ async fn run(cli: Cli) -> Result<()> {
             return Ok(());
         }
         Some(Action::Doctor) => {
-            t.probe().await?;
-            tools::executable("MZK_MPV", "mpv").ok_or("mpv missing, install >= 0.40")?;
+            let mzk = t.probe().await?;
+            let version = t.player_version().await?;
+            let state = t.call("get_player_status", json!({}), &mut vec![]).await?;
             show(
-                json!({"mzk":"0.1.0-alpha.2","mpv":"found","model_key_present":env::var_os(&cfg.key_env).is_some(),"jamendo":t.online}),
+                json!({"mzk":mzk,"mpv":version,"player":state["state"],"model_key_present":env::var_os(&cfg.key_env).is_some(),"jamendo":t.online}),
             );
             return Ok(());
         }
@@ -130,7 +135,7 @@ async fn run(cli: Cli) -> Result<()> {
             if interactive {
                 match line.trim() {
                     "/exit" => return Ok(Value::Null),
-                    "/help" => return Ok(json!("/help /model /status /clear /exit")),
+                    "/help" => return Ok(json!("/random /help /model /status /clear /exit")),
                     "/model" => return Ok(json!(cfg.model)),
                     "/clear" => {
                         session = agent::Session::default();
@@ -140,7 +145,7 @@ async fn run(cli: Cli) -> Result<()> {
                 }
             }
             t.probe().await?;
-            if cli.random {
+            if cli.random || interactive && line.trim() == "/random" {
                 return t
                     .call("shuffle_music", json!({}), &mut session.recent)
                     .await;

@@ -1,3 +1,7 @@
+# Resonance
+
+Exact allowlist for Alpha 2 and Alpha 3. Alpha 2 rejects mpv builds reporting a leading v, including official Windows v0.42.0. Doctor checks mpv version, IPC and audio options and player status. It cannot establish device output. Dry runs validate local matches or state and check online authorization without starting a stream. The following table describes the retained text adapter.
+
 # mzk 0.1.0-alpha.2 only
 
 The isolated real Windows CLI returned version mzk 0.1.0-alpha.2, status stopped, the documented empty local message and a tab-separated row with number 1, label 春 — 月 and empty album. Shuffle with that fixture failed for missing mpv. Source confirms display controls including tabs and newlines are stripped from fields. Reject malformed rows and ambiguous direct matches. No stable file handle crosses the CLI. A rescan can race a library edit even after rechecking.

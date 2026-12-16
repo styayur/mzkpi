@@ -30,38 +30,52 @@ impl Session {
             let msg = p.next(&messages, &schema).await?;
             let calls = &msg["tool_calls"];
             if calls.is_null() || calls == &json!([]) {
-                return last.ok_or("no music tool selected, clarify request");
+                return last
+                    .ok_or("no tool call, clarify the request or configure a tool-capable model");
             }
-            let [call] = calls.as_array().ok_or("invalid tool calls")?.as_slice() else {
-                return Err("expected one tool call");
-            };
-            if call["type"] != "function" || call["id"].as_str().is_none_or(str::is_empty) {
-                return Err("invalid tool call");
-            }
-            let f = &call["function"];
-            let name = f["name"].as_str().ok_or("missing function name")?;
-            let args: Value =
-                serde_json::from_str(f["arguments"].as_str().ok_or("missing arguments")?)
-                    .map_err(|_| "invalid tool JSON")?;
-            let result = t.call(name, args.clone(), &mut self.recent).await?;
-            if !matches!(name, "search_music" | "get_player_status") {
-                if matches!(
-                    name,
-                    "discover_music" | "play_track" | "shuffle_music" | "jamendo_music"
-                ) {
-                    self.requests.push(input.into());
-                    if self.requests.len() > 5 {
-                        self.requests.remove(0);
-                    }
-                    self.filter = args["query"].as_str().map(String::from);
-                }
-                return Ok(result);
-            }
+            let calls = calls
+                .as_array()
+                .filter(|c| !c.is_empty() && c.len() <= 8)
+                .ok_or("invalid tool calls")?;
+            let mut ids = std::collections::HashSet::new();
             messages.push(msg.clone());
-            messages.push(
-                json!({"role":"tool","tool_call_id":call["id"],"content":result.to_string()}),
-            );
-            last = Some(result);
+            for call in calls {
+                let id = call["id"]
+                    .as_str()
+                    .filter(|s| !s.trim().is_empty() && ids.insert(*s))
+                    .ok_or("missing or duplicate tool id")?;
+                if call["type"] != "function" {
+                    return Err("invalid tool call");
+                }
+                let f = &call["function"];
+                let name = f["name"].as_str().ok_or("missing function name")?;
+                let read = matches!(name, "search_music" | "get_player_status");
+                if !read && calls.len() != 1 {
+                    return Err("send one playback operation at a time");
+                }
+                let args: Value = match &f["arguments"] {
+                    Value::Object(_) => f["arguments"].clone(),
+                    Value::String(s) => serde_json::from_str(s).map_err(|_| "invalid tool JSON")?,
+                    _ => return Err("missing arguments"),
+                };
+                let result = t.call(name, args.clone(), &mut self.recent).await?;
+                if !matches!(name, "search_music" | "get_player_status") {
+                    if matches!(
+                        name,
+                        "discover_music" | "play_track" | "shuffle_music" | "jamendo_music"
+                    ) {
+                        self.requests.push(input.into());
+                        if self.requests.len() > 5 {
+                            self.requests.remove(0);
+                        }
+                        self.filter = args["query"].as_str().map(String::from);
+                    }
+                    return Ok(result);
+                }
+                messages
+                    .push(json!({"role":"tool","tool_call_id":id,"content":result.to_string()}));
+                last = Some(result);
+            }
         }
         Err("tool round limit reached")
     }

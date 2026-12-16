@@ -175,3 +175,35 @@ fn interrupt() {
     assert_eq!(child.wait().unwrap().code(), Some(130));
     h.join().unwrap();
 }
+
+#[test]
+fn isolated_random() {
+    for path in ["missing", "broken"] {
+        let (d, mut c) = fixture();
+        fs::write(d.path().join("broken"), "{").unwrap();
+        run(c.env("MZKPI_CONFIG", path).arg("--random"), 0);
+        assert_eq!(
+            fs::read_to_string(d.path().join("effect")).unwrap(),
+            "local|--shuffle"
+        );
+    }
+}
+#[test]
+fn reject_batch_before_play() {
+    let mut r = call("shuffle_music", json!({}));
+    let a = r["choices"][0]["message"]["tool_calls"]
+        .as_array_mut()
+        .unwrap();
+    a.push(a[0].clone());
+    let (d, mut c, h) = server(vec![r]);
+    run(&mut c, 1);
+    h.join().unwrap();
+    assert!(!d.path().join("effect").exists());
+}
+#[test]
+fn dry_direct_requires_hit() {
+    let (d, mut c, h) = server(vec![call("play_track", json!({"query":"absent"}))]);
+    run(c.arg("--dry-run"), 1);
+    h.join().unwrap();
+    assert!(!d.path().join("effect").exists());
+}
