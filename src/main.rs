@@ -31,7 +31,7 @@ struct Cli {
     /// Allow Jamendo playback via mzk p
     #[arg(long)]
     online: bool,
-    /// Built-in strategy name or trusted Markdown file
+    /// Built-in name, trusted Markdown or exploration JSON
     #[arg(long)]
     skill: Option<String>,
     #[command(subcommand)]
@@ -42,11 +42,41 @@ enum Action {
     Config,
     Doctor,
 }
+#[derive(serde::Deserialize, Clone, Copy)]
+#[serde(deny_unknown_fields)]
+struct Exploration {
+    recent_window: usize,
+    artist_diversity: bool,
+}
+impl Default for Exploration {
+    fn default() -> Self {
+        Self {
+            recent_window: 8,
+            artist_diversity: true,
+        }
+    }
+}
+fn exploration(value: Option<&str>) -> Result<Exploration> {
+    let Some(path) = value.filter(|s| s.ends_with(".json")) else {
+        return Ok(Exploration::default());
+    };
+    let bytes = std::fs::read(path).map_err(|_| "cannot read exploration skill")?;
+    if bytes.len() > 8192 {
+        return Err("skill too large");
+    }
+    let policy: Exploration =
+        serde_json::from_slice(&bytes).map_err(|_| "invalid exploration skill")?;
+    if policy.recent_window > 8 {
+        return Err("recent_window must be 0–8");
+    }
+    Ok(policy)
+}
 fn strategy(value: Option<&str>) -> Result<String> {
     Ok(match value {
         None => "",
         Some("deep-focus") => include_str!("../skills/deep-focus.md"),
         Some("night-listening") => include_str!("../skills/night-listening.md"),
+        Some(path) if path.ends_with(".json") => include_str!("../skills/music-exploration.md"),
         Some("music-exploration") => include_str!("../skills/music-exploration.md"),
         Some("pure-random") => include_str!("../skills/pure-random.md"),
         Some(path) if path.ends_with(".md") => {
@@ -76,13 +106,24 @@ async fn run(cli: Cli) -> Result<()> {
     {
         return Err("unexpected options for subcommand");
     }
-    let cfg = if cli.random {
+    let bypass = cli.random
+        || matches!(
+            cli.prompt.as_deref(),
+            Some("随机来一首" | "回到完全随机" | "/random")
+        );
+    let cfg = if bypass {
         Config::default()
     } else {
         Config::load()?
     };
     let t = Mzk {
         cfg: &cfg,
+        machine: std::cell::Cell::new(false),
+        policy: if bypass {
+            Exploration::default()
+        } else {
+            exploration(cli.skill.as_deref())?
+        },
         dry: cli.dry_run,
         online: cli.online && env::var("JAMENDO_CLIENT_ID").is_ok_and(|s| !s.trim().is_empty()),
     };
@@ -103,7 +144,11 @@ async fn run(cli: Cli) -> Result<()> {
         }
         None => (),
     }
-    let skill = strategy(cli.skill.as_deref())?;
+    let skill = if bypass {
+        String::new()
+    } else {
+        strategy(cli.skill.as_deref())?
+    };
     let mut session = agent::Session::default();
     let (tx, mut lines) = tokio::sync::mpsc::channel(1);
     let interactive = cli.prompt.is_none() && !cli.random;
@@ -135,7 +180,7 @@ async fn run(cli: Cli) -> Result<()> {
             if interactive {
                 match line.trim() {
                     "/exit" => return Ok(Value::Null),
-                    "/help" => return Ok(json!("/random /help /model /status /clear /exit")),
+                    "/help" => return Ok(json!("/random /explore /wider /another /different /preferences /help /model /status /clear /exit")),
                     "/model" => return Ok(json!(cfg.model)),
                     "/clear" => {
                         session = agent::Session::default();
@@ -145,7 +190,11 @@ async fn run(cli: Cli) -> Result<()> {
                 }
             }
             t.probe().await?;
-            if cli.random || interactive && line.trim() == "/random" {
+            if cli.random {
+                // The standalone fast path has no history to maintain.
+                if !cli.dry_run {
+                    t.machine.set(false);
+                }
                 return t
                     .call("shuffle_music", json!({}), &mut session.recent)
                     .await;
@@ -155,7 +204,8 @@ async fn run(cli: Cli) -> Result<()> {
                     .call("get_player_status", json!({}), &mut session.recent)
                     .await;
             }
-            session.turn(&cfg, &t, &line, &skill, cfg.max_rounds).await
+            if let Some(result)=session.shortcut(&t,&line).await{return result;}
+session.turn(&cfg, &t, &line, &skill, cfg.max_rounds).await
         }
         .await;
         match result {
@@ -176,6 +226,14 @@ fn failure(e: &str, j: bool) {
         eprintln!("mzkpi: {e}")
     }
 }
+async fn interrupt() {
+    #[cfg(windows)]
+    if let Ok(mut events) = tokio::signal::windows::ctrl_break() {
+        tokio::select! {_=events.recv()=>(),_=tokio::signal::ctrl_c()=>()}
+        return;
+    }
+    let _ = tokio::signal::ctrl_c().await;
+}
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
     let cli = match Cli::try_parse() {
@@ -187,7 +245,7 @@ async fn main() {
         Err(e) => e.exit(),
     };
     let j = cli.json;
-    let r = tokio::select! {r=run(cli)=>r,_=tokio::signal::ctrl_c()=>Err("interrupted")};
+    let r = tokio::select! {r=run(cli)=>r,_=interrupt()=>Err("interrupted")};
     if let Err(e) = r {
         failure(e, j);
         std::process::exit(if e == "interrupted" { 130 } else { 1 })

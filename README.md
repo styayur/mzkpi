@@ -1,12 +1,12 @@
-# mzkPi · Resonance
+# mzkPi · Discovery Preview
 
 [简体中文](README.zh-CN.md) · [Downloads](https://github.com/styayur/mzkpi/releases) · [Verification](docs/VERIFICATION.md)
 
-Ask for a song in the terminal. mzkPi translates intent into constrained music tools. [mzk Alpha 2](https://github.com/styayur/mzk/releases/tag/v0.1.0-alpha.2) searches and controls detached mpv. One song per request. No server or GUI. Independent MIT project inspired by [Pi](https://pi.dev/)'s provider, session and tool design, with no affiliation or endorsement.
+Ask for a song in the terminal. mzkPi translates intent into constrained music tools. [mzk Alpha 3](https://github.com/styayur/mzk/releases/tag/v0.1.0-alpha.3) searches and controls detached mpv. One song per request. No server or GUI. Independent MIT project inspired by [Pi](https://pi.dev/)'s provider, session and tool design, with no affiliation or endorsement.
 
 ## First listen
 
-Extract the Windows or Linux x86-64 archive, compare its SHA-256 with SHA256SUMS, and put the binary on PATH. Alternatively use stable Rust and native build tools with `cargo build --locked --release`. Install mzk **0.1.0-alpha.2 / 0.1.0-alpha.3** and mpv **0.40+** separately on absolute PATH entries or set absolute MZKPI_MZK and MZK_MPV paths.
+Extract the Windows or Linux x86-64 archive, compare its SHA-256 with SHA256SUMS, and put the binary on PATH. Alternatively use stable Rust and native build tools with `cargo build --locked --release`. Install mzk **0.1.0-alpha.3** and mpv **0.40+** separately on absolute PATH entries or set absolute MZKPI_MZK and MZK_MPV paths.
 
 ```powershell
 mzk library add "$HOME/Music"
@@ -30,9 +30,11 @@ Interactive commands are /random, /help, /model, /status, /clear and /exit. Last
 ## Selection
 
 - Direct uses a unique exact local display label or title. Guided shuffle delegates a literal filter to mzk across the library. Pure random bypasses the model with --random.
-- Exploration samples the first 40 local matches, avoids the last eight direct/exploration rows when possible and gives recent artists one quarter weight. No verified mood, BPM or vocal tags. Scan numbers can change during playback selection.
+- Discovery uses all eligible local matches through [machine v1](https://github.com/styayur/mzk/blob/v0.1.0-alpha.3/docs/MACHINE.md). Exploration avoids the last eight tracks when possible and gives recent artists one quarter weight. With no fresh tracks it relaxes only the recent-track filter. No verified mood, BPM or vocal tags.
+- In a session try /explore, /another (same inferred artist), /different (exclude previous artist), /wider (clear filter), /preferences, /random (reset) and /clear. Artist constraints apply to that turn. No preferences are saved. A trusted [JSON skill](docs/SKILLS.md) can adjust the recent window and diversity.
+- Legacy mzk Alpha 2 retains page-one exploration and numbered playback races. Upgrade for full coverage and conditional playback.
 - Search returns a count. Status, pause, resume and stop address the shared player. Explicit --online with JAMENDO_CLIENT_ID enables fuzzy Jamendo playback for personal non-commercial use under [provider conditions](https://github.com/styayur/mzk/blob/main/docs/PROVIDER.md). No arbitrary IDs, skip or continuous queue.
 
-The provider receives requests and strategy text. Review [security](SECURITY.md), [tools and limits](docs/MZK_COMPATIBILITY.md), [skills](docs/SKILLS.md) and [research](docs/RESEARCH.md). Live model, streaming and speaker output remain unverified.
+The provider receives requests and strategy text. Review [security](SECURITY.md), [tools and limits](docs/MZK_COMPATIBILITY.md), [skills](docs/SKILLS.md) and [research](docs/RESEARCH.md). See [live evidence and outstanding checks](docs/VERIFICATION.md).
 
 Use Alpha 3 for mpv versions starting with v. Doctor checks IPC and audio options. Dry runs check local candidates. --random ignores MZKPI_CONFIG entirely.

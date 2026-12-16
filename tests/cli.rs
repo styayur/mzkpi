@@ -207,3 +207,63 @@ fn dry_direct_requires_hit() {
     h.join().unwrap();
     assert!(!d.path().join("effect").exists());
 }
+
+#[test]
+fn machine_exploration() {
+    for dry in [true, false] {
+        let (d, mut c) = fixture();
+        c.env("VERSION_TEST", "future")
+            .env_remove("OPENAI_API_KEY")
+            .args(["--skill", "music-exploration", "-p", "帮我探索新的音乐"]);
+        if dry {
+            c.arg("--dry-run");
+        }
+        let v = run(&mut c, 0);
+        assert_eq!(v["result"]["strategy"], "exploration");
+        assert_eq!(v["result"]["total"], 10000);
+        assert_eq!(d.path().join("effect").exists(), !dry);
+    }
+}
+#[test]
+fn empty_response_and_object_arguments() {
+    let (d, mut c, h) = server(vec![
+        json!({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":""}}]}),
+    ]);
+    run(&mut c, 1);
+    h.join().unwrap();
+    assert!(!d.path().join("effect").exists());
+    let mut r = call("play_track", json!({}));
+    r["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"] = json!({"query":"月"});
+    let (_d, mut c, h) = server(vec![r]);
+    assert_eq!(
+        run(c.env("VERSION_TEST", "future"), 0)["result"]["strategy"],
+        "direct"
+    );
+    h.join().unwrap();
+}
+
+#[test]
+fn exploration_settings_are_data_only() {
+    for (settings, code) in [
+        (json!({"recent_window":4,"artist_diversity":false}), 0),
+        (json!({"recent_window":9,"artist_diversity":true}), 1),
+        (
+            json!({"recent_window":4,"artist_diversity":true,"shell":"never"}),
+            1,
+        ),
+    ] {
+        let (d, mut c) = fixture();
+        fs::write(d.path().join("skill.json"), settings.to_string()).unwrap();
+        run(
+            c.env("VERSION_TEST", "future").args([
+                "--skill",
+                "skill.json",
+                "--dry-run",
+                "-p",
+                "/explore",
+            ]),
+            code,
+        );
+        assert!(!d.path().join("effect").exists());
+    }
+}

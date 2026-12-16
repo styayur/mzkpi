@@ -6,7 +6,9 @@ use rand::{
 #[derive(Clone, PartialEq, Debug)]
 pub struct Row {
     pub label: String,
-    album: String,
+    pub id: String,
+    pub artist_id: String,
+    pub album: String,
 }
 impl Row {
     fn artist(&self) -> Option<&str> {
@@ -24,6 +26,8 @@ pub fn parse(s: &str) -> Result<Vec<Row>> {
             return Err("unexpected mzk catalog format");
         }
         rows.push(Row {
+            id: String::new(),
+            artist_id: String::new(),
             label: parts[1].into(),
             album: parts[2].into(),
         })

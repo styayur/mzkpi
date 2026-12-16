@@ -1,12 +1,41 @@
 use std::env;
-fn main(){
- assert!(env::var_os("OPENAI_API_KEY").is_none());
- let args:Vec<_>=env::args().skip(1).collect();
- if args[0]=="--version"{println!("mzk {}",env::var("VERSION_TEST").unwrap_or("0.1.0-alpha.2".into()));return}
- if args[0]=="player"{println!("broken");return}
- if args[0]=="p"{std::process::exit(1)}
- if args.len()>1 && ["--play","--shuffle"].contains(&args[1].as_str()){
- std::fs::write("effect",args.join("|")).unwrap();println!("playing 春 — 月")
- }else{println!("1\t春 — 月\t")}
+fn main() {
+    assert!(env::var_os("OPENAI_API_KEY").is_none());
+    let args: Vec<_> = env::args().skip(1).collect();
+    if args[0] == "--version" {
+        println!(
+            "mzk {}",
+            env::var("VERSION_TEST").unwrap_or("0.1.0-alpha.2".into())
+        );
+        return;
+    }
+    if args[0] == "machine-v1" && env::var("VERSION_TEST").as_deref() == Ok("future") {
+        let req = &args[1];
+        let track = r#"{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","artist_id":"","album":"","label":"春 — 月"}"#;
+        let body = if req.contains("\"capabilities\"") {
+            r#"{"version":"future","features":["sample","direct","search","conditional_play","weighted","player"]}"#.to_owned()
+        } else if req.contains("\"play\"") {
+            assert!(req.contains(&"a".repeat(64)));
+            std::fs::write("effect", "play").unwrap();
+            format!(r#"{{"confirmed":true,"track":{track}}}"#)
+        } else {
+            assert!(req.contains("\"sample\"") || req.contains("\"direct\""));
+            format!(r#"{{"total":10000,"relaxed":false,"track":{track}}}"#)
+        };
+        println!(r#"{{"api":1,"ok":true,"result":{body}}}"#);
+        return;
+    }
+    if args[0] == "player" {
+        println!("broken");
+        return;
+    }
+    if args[0] == "p" {
+        std::process::exit(1)
+    }
+    if args.len() > 1 && ["--play", "--shuffle"].contains(&args[1].as_str()) {
+        std::fs::write("effect", args.join("|")).unwrap();
+        println!("playing 春 — 月")
+    } else {
+        println!("1\t春 — 月\t")
+    }
 }
-

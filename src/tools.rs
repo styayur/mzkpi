@@ -18,6 +18,8 @@ pub fn executable(var: &str, name: &str) -> Option<PathBuf> {
 pub struct Mzk<'a> {
     pub cfg: &'a Config,
     pub dry: bool,
+    pub policy: Exploration,
+    pub machine: std::cell::Cell<bool>,
     pub online: bool,
 }
 impl Mzk<'_> {
@@ -85,7 +87,13 @@ impl Mzk<'_> {
             .await
             .map_err(|_| "mzk timeout, check player status")?
             .map_err(|_| "cannot start mzk")?;
-        if !out.status.success() {
+        if !out.status.success()
+            && args[0] == "machine-v1"
+            && serde_json::from_slice::<Value>(&out.stdout).is_ok_and(|v| v["ok"] == true)
+        {
+            return Err("mzk failed with conflicting response");
+        }
+        if !out.status.success() && args[0] != "machine-v1" {
             return Err(match args[0] {
                 "player" => "player operation failed",
                 "p" => "Jamendo or playback unavailable",
@@ -95,12 +103,134 @@ impl Mzk<'_> {
         }
         String::from_utf8(out.stdout).map_err(|_| "invalid mzk output")
     }
+    async fn rpc(&self, request: Value) -> Result<Value> {
+        let raw = self.run(&["machine-v1", &request.to_string()]).await?;
+        let msg: Value = serde_json::from_str(&raw).map_err(|_| "invalid mzk machine response")?;
+        if msg["api"] != 1 {
+            return Err("unsupported mzk protocol");
+        }
+        if msg["ok"] != true || !msg["result"].is_object() {
+            return Err(match msg["error"].as_str() {
+                Some("no_match") => "no local matches, try /wider or mzk library add",
+                Some("ambiguous") => "ambiguous title, specify Artist — Title",
+                Some("stale") => "library changed, request a new selection",
+                Some("playback_unconfirmed") => "playback unconfirmed, check player status and mpv",
+                _ => "mzk machine operation failed",
+            });
+        }
+        Ok(msg["result"].clone())
+    }
     pub async fn probe(&self) -> Result<String> {
         let version = self.run(&["--version"]).await?;
-        match version.trim() {
-            "mzk 0.1.0-alpha.2" | "mzk 0.1.0-alpha.3" => Ok(version.trim()[4..].into()),
-            _ => Err("requires mzk 0.1.0-alpha.2 or 0.1.0-alpha.3"),
+        let v = version.trim().strip_prefix("mzk ").ok_or("requires mzk")?;
+        if v == "0.1.0-alpha.2" {
+            self.machine.set(false);
+            return Ok(v.into());
         }
+        let caps = self
+            .rpc(json!({"op":"capabilities"}))
+            .await
+            .map_err(|_| "requires machine-v1 or mzk 0.1.0-alpha.2")?;
+        if caps["version"] != v
+            || ![
+                "sample",
+                "weighted",
+                "direct",
+                "conditional_play",
+                "search",
+                "player",
+            ]
+            .iter()
+            .all(|s| {
+                caps["features"]
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|x| x == *s))
+            })
+        {
+            return Err("requires compatible mzk machine-v1 capabilities");
+        }
+        self.machine.set(true);
+        Ok(v.into())
+    }
+    async fn select(
+        &self,
+        name: &str,
+        q: &str,
+        mode: &str,
+        recent: &mut Vec<Row>,
+    ) -> Result<Value> {
+        if name == "search_music" {
+            let v = self.rpc(json!({"op":"search","query":q,"limit":0})).await?;
+            return Ok(json!({"count":v["total"].as_u64().ok_or("missing count")?}));
+        }
+        let mut req = json!({"op":"sample","query":q});
+        let strategy = match name {
+            "play_track" => {
+                req["op"] = json!("direct");
+                "direct"
+            }
+            "discover_music" => {
+                let window = &recent[recent.len().saturating_sub(self.policy.recent_window)..];
+                req["avoid"] = json!(window.iter().map(|r| &r.id).collect::<Vec<_>>());
+                if self.policy.artist_diversity {
+                    req["artists"] = json!(
+                        window
+                            .iter()
+                            .map(|r| &r.artist_id)
+                            .filter(|s| !s.is_empty())
+                            .collect::<Vec<_>>()
+                    );
+                }
+                if mode != "any" {
+                    let a = recent
+                        .last()
+                        .map(|r| &r.artist_id)
+                        .filter(|s| !s.is_empty())
+                        .ok_or("previous artist unknown")?;
+                    req[if mode == "same" { "only" } else { "without" }] = json!(a);
+                }
+                "exploration"
+            }
+            _ if q.is_empty() => "pure",
+            _ => "guided",
+        };
+        let v = self.rpc(req).await?;
+        let track = &v["track"];
+        let field = |k: &str| {
+            track[k]
+                .as_str()
+                .map(str::to_owned)
+                .ok_or("invalid mzk row")
+        };
+        let row = Row {
+            id: field("id")?,
+            artist_id: field("artist_id")?,
+            label: field("label")?,
+            album: field("album")?,
+        };
+        if row.id.len() != 64
+            || !row.id.bytes().all(|b| b.is_ascii_hexdigit())
+            || row.label.is_empty()
+            || row.label.contains(char::is_control)
+        {
+            return Err("invalid mzk selection");
+        }
+        let mut result = json!({"strategy":strategy,"total":v["total"].as_u64().ok_or("missing count")?,"relaxed":v["relaxed"]==true});
+        if self.dry {
+            result["planned"] = json!(name);
+            result["query"] = json!(q);
+            return Ok(result);
+        }
+        let played = self.rpc(json!({"op":"play","id":row.id})).await?;
+        if played["confirmed"] != true || played["track"] != *track {
+            return Err("track confirmation failed, check player");
+        }
+        result["playing"] = json!(row.label);
+        recent.push(row);
+        if recent.len() > 8 {
+            recent.remove(0);
+        }
+        Ok(result)
     }
     async fn catalog(&self, q: &str) -> Result<Vec<Row>> {
         music::parse(&self.run(&query(vec!["local"], q)).await?)
@@ -113,11 +243,7 @@ fn query<'a>(mut args: Vec<&'a str>, q: &'a str) -> Vec<&'a str> {
     args
 }
 const SPEC: [(&str, &str, bool); 9] = [
-    (
-        "search_music",
-        "Count local literal matches on page one",
-        true,
-    ),
+    ("search_music", "Count local literal matches", true),
     (
         "play_track",
         "Play unique exact local title or Artist — Title",
@@ -125,7 +251,7 @@ const SPEC: [(&str, &str, bool); 9] = [
     ),
     (
         "discover_music",
-        "Explore local first page with artist diversity and recent exclusions",
+        "Explore local music with recent exclusions. Omit query unless a literal term was supplied",
         true,
     ),
     (
@@ -150,7 +276,7 @@ pub trait Tools {
 impl Tools for Mzk<'_> {
     fn schema(&self) -> Value {
         Value::Array(SPEC.iter().filter(|(n,..)|*n!="jamendo_music"||self.online).map(|(name,desc,q)|{
- let props=if *q{json!({"query":{"type":"string","maxLength":256}})}else{json!({})};
+ let props=if *name=="discover_music" && self.machine.get(){json!({"query":{"type":"string","maxLength":256},"artist":{"type":"string","enum":["same","different","any"]}})}else if *q{json!({"query":{"type":"string","maxLength":256}})}else{json!({})};
  let required=if matches!(*name,"play_track"|"jamendo_music"|"search_music"){vec!["query"]}else{vec![]};
  json!({"type":"function","function":{"name":name,"description":desc,"parameters":{"type":"object","properties":props,"required":required,"additionalProperties":false}}})
  }).collect())
@@ -161,7 +287,18 @@ impl Tools for Mzk<'_> {
             .find(|(n, ..)| *n == name && (*n != "jamendo_music" || self.online))
             .ok_or("unregistered tool")?;
         let obj = args.as_object().ok_or("expected object")?;
-        if obj.keys().any(|k| k != "query" || !*allows) {
+        let mode = match obj.get("artist") {
+            None => "any",
+            Some(v) if name == "discover_music" && self.machine.get() => v
+                .as_str()
+                .filter(|s| matches!(*s, "same" | "different" | "any"))
+                .ok_or("invalid artist constraint")?,
+            _ => return Err("unexpected tool parameter"),
+        };
+        if obj
+            .keys()
+            .any(|k| (k != "query" && k != "artist") || !*allows)
+        {
             return Err("unexpected tool parameter");
         }
         let q = match obj.get("query") {
@@ -178,8 +315,19 @@ impl Tools for Mzk<'_> {
             }
             None => "",
         };
-        if env::var(&self.cfg.key_env).is_ok_and(|s| !s.is_empty() && q.contains(&s)) {
+        if [&self.cfg.key_env[..], "JAMENDO_CLIENT_ID", "OPENAI_API_KEY"]
+            .iter()
+            .any(|key| env::var(key).is_ok_and(|s| !s.is_empty() && q.contains(&s)))
+        {
             return Err("sensitive tool input rejected");
+        }
+        if self.machine.get()
+            && matches!(
+                name,
+                "search_music" | "play_track" | "discover_music" | "shuffle_music"
+            )
+        {
+            return self.select(name, q, mode, recent).await;
         }
         if name == "search_music" {
             return Ok(json!({"count":self.catalog(q).await?.len()}));
@@ -236,7 +384,14 @@ impl Tools for Mzk<'_> {
                     "stop_music" => "stop",
                     _ => "status",
                 };
-                let state = self.run(&["player", action]).await?;
+                let state = if self.machine.get() {
+                    self.rpc(json!({"op":"player","action":action})).await?["state"]
+                        .as_str()
+                        .ok_or("missing player state")?
+                        .to_owned()
+                } else {
+                    self.run(&["player", action]).await?
+                };
                 let state = state.trim();
                 if !matches!(
                     (action, state),

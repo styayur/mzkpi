@@ -1,3 +1,9 @@
+# Discovery Preview / 兼容性
+
+Prefer mzk Alpha 3. Other binaries must report matching CLI and machine-v1 versions, api 1 and all six features. Alpha 2 alone uses the older pinned text adapter. The table below is historical for that adapter. For v1, local counts, direct and discovery cover the complete scan. Only an ID returned from a local selection enters play. Replacements are never retried. See [wire contract](https://github.com/styayur/mzk/blob/v0.1.0-alpha.3/docs/MACHINE.md).
+
+推荐 Alpha 3。兼容程序必须通过能力检查。模型无法传入播放 ID，发现和点播均在本机完成。曲目引用基于路径、大小与修改时间，不能检测同时间同大小的替换。
+
 # Resonance
 
 Exact allowlist for Alpha 2 and Alpha 3. Alpha 2 rejects mpv builds reporting a leading v, including official Windows v0.42.0. Doctor checks mpv version, IPC and audio options and player status. It cannot establish device output. Dry runs validate local matches or state and check online authorization without starting a stream. The following table describes the retained text adapter.

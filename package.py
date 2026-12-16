@@ -17,7 +17,7 @@ if "--verify" in sys.argv:
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == sums[name]
 else:
     root = Path("target/package-files")
-    root.mkdir()
+    root.mkdir(exist_ok=True)
     shutil.copy2(Path("target/release") / exe, root)
     for f in files:
         shutil.copy2(f, root)
@@ -30,11 +30,11 @@ else:
                     print(f.read_text(encoding="utf8"),file=out)
     if win:
         with zipfile.ZipFile(name,"w",zipfile.ZIP_DEFLATED,strict_timestamps=False) as z:
-            for f in root.iterdir():
+            for f in (root / n for n in [*files,exe,"NOTICES.txt"]):
                 z.write(f,f.name)
     else:
         with tarfile.open(name,"w:gz") as t:
-            for f in root.iterdir():
+            for f in (root / n for n in [*files,exe,"NOTICES.txt"]):
                 t.add(f,f.name)
 dest = Path("smoke")
 shutil.unpack_archive(name,dest)
