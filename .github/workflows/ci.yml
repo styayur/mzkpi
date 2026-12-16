@@ -40,3 +40,22 @@ jobs:
           test "$GITHUB_REF_NAME" = "$(python package.py --tag)"
           gh release download "$GITHUB_REF_NAME"
           python package.py --verify
+
+      - name: Joint smoke with released mzk Alpha 3
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          platform=linux-x86_64
+          ext=""
+          if [[ "$RUNNER_OS" == Windows ]]; then platform=windows-x86_64; ext=.exe; fi
+          gh release download v0.1.0-alpha.3 -R styayur/mzk -p "*$platform*" -D companion
+          (cd companion && sha256sum -c *.sha256 && unzip -q '*.zip')
+          binary=$(echo companion/mzk-*/mzk$ext)
+          chmod +x "$binary"
+          unset GH_TOKEN
+          python tests/joint.py "smoke/mzkpi$ext" "$binary"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python tests/windows_interrupt.py "smoke/mzkpi$ext" "$binary"
+          fi
