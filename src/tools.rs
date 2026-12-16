@@ -276,17 +276,17 @@ const SPEC: [(&str, &str, bool); 9] = [
     ("search_music", "Count local literal matches", true),
     (
         "play_track",
-        "Play one named local song. Copy only the exact title or Artist — Title, preserving its original script",
+        "Play unique exact local title or Artist — Title",
         true,
     ),
     (
         "discover_music",
-        "Explore local music for variety or discovery. Use the literal filter only, without command words",
+        "Explore local music with recent exclusions. Omit query unless a literal term was supplied",
         true,
     ),
     (
         "shuffle_music",
-        "Shuffle local songs, including requests for a genre or instrument. Use only the literal search term",
+        "Native random local song, optional literal filter",
         true,
     ),
     ("get_player_status", "Read player state", false),
