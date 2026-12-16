@@ -1,8 +1,12 @@
-# Discovery Preview / 兼容性
+# Discovery / 兼容性
 
-Prefer mzk Alpha 3. Other binaries must report matching CLI and machine-v1 versions, api 1 and all six features. Alpha 2 alone uses the older pinned text adapter. The table below is historical for that adapter. For v1, local counts, direct and discovery cover the complete scan. Only an ID returned from a local selection enters play. Replacements are never retried. See [wire contract](https://github.com/styayur/mzk/blob/v0.1.0-alpha.3/docs/MACHINE.md).
+Prefer mzk Alpha 4. Alpha 3 retains the full local API without network recovery. Other binaries must report matching CLI and machine-v1 versions, api 1 and all six features. Alpha 2 alone uses the older pinned text adapter. The table below is historical for that adapter. For v1, local counts, direct and discovery cover the complete scan. Only an ID returned from a local selection enters play. Replacements are never retried. See [wire contract](https://github.com/styayur/mzk/blob/v0.1.0-alpha.3/docs/MACHINE.md).
 
-推荐 Alpha 3。兼容程序必须通过能力检查。模型无法传入播放 ID，发现和点播均在本机完成。曲目引用基于路径、大小与修改时间，不能检测同时间同大小的替换。
+推荐 Alpha 4。Alpha 3 可继续使用完整本地接口，缺少弱网恢复。兼容程序必须通过能力检查。模型无法传入播放 ID，发现和点播均在本机完成。曲目引用基于路径、大小与修改时间，不能检测同时间同大小的替换。
+
+## Network boundary
+
+The optional jamendo_retry capability enables MZK_JAMENDO_RETRY=1 only for an authorized mzk p child. The 45-second subprocess limit covers up to two initial lookups, one shared retry and player confirmation. The ordinary 35-second limit remains for local commands. The application never reissues a player command on ambiguous failure. The public [provider policy](https://github.com/styayur/mzk/blob/v0.1.0-alpha.4/docs/PROVIDER.md) defines the precise limits. No audio download or permanent cache.
 
 # Resonance
 

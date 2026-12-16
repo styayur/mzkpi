@@ -1,12 +1,12 @@
-# mzkPi · Discovery Preview
+# mzkPi · Discovery
 
 [简体中文](README.zh-CN.md) · [Downloads](https://github.com/styayur/mzkpi/releases) · [Verification](docs/VERIFICATION.md)
 
-Ask for a song in the terminal. mzkPi translates intent into constrained music tools. [mzk Alpha 3](https://github.com/styayur/mzk/releases/tag/v0.1.0-alpha.3) searches and controls detached mpv. One song per request. No server or GUI. Independent MIT project inspired by [Pi](https://pi.dev/)'s provider, session and tool design, with no affiliation or endorsement.
+Ask for a song in the terminal. mzkPi translates intent into constrained music tools. [mzk Alpha 4](https://github.com/styayur/mzk/releases/tag/v0.1.0-alpha.4) searches and controls detached mpv. One song per request. No server or GUI. Independent MIT project inspired by [Pi](https://pi.dev/)'s provider, session and tool design, with no affiliation or endorsement.
 
 ## First listen
 
-Extract the Windows or Linux x86-64 archive, compare its SHA-256 with SHA256SUMS, and put the binary on PATH. Alternatively use stable Rust and native build tools with `cargo build --locked --release`. Install mzk **0.1.0-alpha.3** and mpv **0.40+** separately on absolute PATH entries or set absolute MZKPI_MZK and MZK_MPV paths.
+Extract the Windows or Linux x86-64 archive, compare its SHA-256 with SHA256SUMS, and put the binary on PATH. Alternatively use stable Rust and native build tools with `cargo build --locked --release`. Install mzk **0.1.0-alpha.4** and mpv **0.40+** separately on absolute PATH entries or set absolute MZKPI_MZK and MZK_MPV paths.
 
 ```powershell
 mzk library add "$HOME/Music"
@@ -27,10 +27,14 @@ mzkpi
 
 Interactive commands are /random, /help, /model, /status, /clear and /exit. Last five playback requests and latest filter guide follow-ups. Ctrl+C cancels pending work. JSON emits one object per result with ok and result or error. Exit 0 success, 1 operation, 2 parse error, 130 interruption. Dry runs may contact the model and read the library. They never verify playback.
 
+## Online recovery
+
+With --online, a registered JAMENDO_CLIENT_ID and mzk Alpha 4, the lookup may retry a transient metadata failure once before playback. Rate limits and provider rejections stop the operation. On an unconfirmed stream, check mzk player status before trying again. There is no automatic replay. mzkpi doctor reports jamendo_recovery_supported separately from authorization.
+
 ## Selection
 
 - Direct uses a unique exact local display label or title. Guided shuffle delegates a literal filter to mzk across the library. Pure random bypasses the model with --random.
-- Discovery uses all eligible local matches through [machine v1](https://github.com/styayur/mzk/blob/v0.1.0-alpha.3/docs/MACHINE.md). Exploration avoids the last eight tracks when possible and gives recent artists one quarter weight. With no fresh tracks it relaxes only the recent-track filter. No verified mood, BPM or vocal tags.
+- Discovery uses all eligible local matches through [machine v1](https://github.com/styayur/mzk/blob/v0.1.0-alpha.4/docs/MACHINE.md). Exploration avoids the last eight tracks when possible and gives recent artists one quarter weight. With no fresh tracks it relaxes only the recent-track filter. No verified mood, BPM or vocal tags.
 - In a session try /explore, /another (same inferred artist), /different (exclude previous artist), /wider (clear filter), /preferences, /random (reset) and /clear. Artist constraints apply to that turn. No preferences are saved. A trusted [JSON skill](docs/SKILLS.md) can adjust the recent window and diversity.
 - Legacy mzk Alpha 2 retains page-one exploration and numbered playback races. Upgrade for full coverage and conditional playback.
 - Search returns a count. Status, pause, resume and stop address the shared player. Explicit --online with JAMENDO_CLIENT_ID enables fuzzy Jamendo playback for personal non-commercial use under [provider conditions](https://github.com/styayur/mzk/blob/main/docs/PROVIDER.md). No arbitrary IDs, skip or continuous queue.

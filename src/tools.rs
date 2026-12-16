@@ -2,6 +2,24 @@ use crate::*;
 use music::Row;
 use std::{path::PathBuf, process::Stdio, time::Duration};
 
+// Map only known diagnostics. Never replay an operation or relay provider output.
+fn jamendo_error(stderr: &[u8]) -> &'static str {
+    let s = std::str::from_utf8(stderr).unwrap_or("").trim();
+    if s.starts_with("mzk: Jamendo HTTP 429 ") || s.starts_with("mzk: Jamendo API error code 6 ") {
+        "Jamendo rate limited, wait before requesting another track"
+    } else if s.starts_with("mzk: Jamendo API error code ")
+        || s.starts_with("mzk: Jamendo HTTP 401 ")
+        || s.starts_with("mzk: Jamendo HTTP 403 ")
+    {
+        "Jamendo rejected the request, check JAMENDO_CLIENT_ID and application status"
+    } else if s.starts_with("mzk: Jamendo ") {
+        "Jamendo metadata unavailable, check network or use --random"
+    } else if s.starts_with("mzk: no playable, licensed") {
+        "no eligible Jamendo match, try a different literal query"
+    } else {
+        "Jamendo playback unconfirmed, check mzk player status before retrying"
+    }
+}
 pub fn executable(var: &str, name: &str) -> Option<PathBuf> {
     let valid = |p: &PathBuf| {
         p.is_absolute()
@@ -20,6 +38,7 @@ pub struct Mzk<'a> {
     pub dry: bool,
     pub policy: Exploration,
     pub machine: std::cell::Cell<bool>,
+    pub recovery: std::cell::Cell<bool>,
     pub online: bool,
 }
 impl Mzk<'_> {
@@ -76,6 +95,10 @@ impl Mzk<'_> {
         if !self.cfg.key_env.is_empty() {
             cmd.env_remove(&self.cfg.key_env);
         }
+        cmd.env_remove("MZK_JAMENDO_RETRY");
+        if args[0] == "p" && self.online && self.recovery.get() {
+            cmd.env("MZK_JAMENDO_RETRY", "1");
+        }
         if args[0] != "p" {
             cmd.env_remove("JAMENDO_CLIENT_ID");
         }
@@ -83,7 +106,8 @@ impl Mzk<'_> {
             .stdin(Stdio::null())
             .kill_on_drop(true)
             .args(args);
-        let out = tokio::time::timeout(Duration::from_secs(35), cmd.output())
+        let deadline = if args[0] == "p" { 45 } else { 35 };
+        let out = tokio::time::timeout(Duration::from_secs(deadline), cmd.output())
             .await
             .map_err(|_| "mzk timeout, check player status")?
             .map_err(|_| "cannot start mzk")?;
@@ -96,7 +120,7 @@ impl Mzk<'_> {
         if !out.status.success() && args[0] != "machine-v1" {
             return Err(match args[0] {
                 "player" => "player operation failed",
-                "p" => "Jamendo or playback unavailable",
+                "p" => jamendo_error(&out.stderr),
                 "local" => "check library and mpv >= 0.40",
                 _ => "mzk command failed",
             });
@@ -121,6 +145,7 @@ impl Mzk<'_> {
         Ok(msg["result"].clone())
     }
     pub async fn probe(&self) -> Result<String> {
+        self.recovery.set(false);
         let version = self.run(&["--version"]).await?;
         let v = version.trim().strip_prefix("mzk ").ok_or("requires mzk")?;
         if v == "0.1.0-alpha.2" {
@@ -149,6 +174,11 @@ impl Mzk<'_> {
         {
             return Err("requires compatible mzk machine-v1 capabilities");
         }
+        self.recovery.set(
+            caps["features"]
+                .as_array()
+                .is_some_and(|a| a.iter().any(|x| x == "jamendo_retry")),
+        );
         self.machine.set(true);
         Ok(v.into())
     }
@@ -246,17 +276,17 @@ const SPEC: [(&str, &str, bool); 9] = [
     ("search_music", "Count local literal matches", true),
     (
         "play_track",
-        "Play unique exact local title or Artist — Title",
+        "Play one named local song. Copy only the exact title or Artist — Title, preserving its original script",
         true,
     ),
     (
         "discover_music",
-        "Explore local music with recent exclusions. Omit query unless a literal term was supplied",
+        "Explore local music for variety or discovery. Use the literal filter only, without command words",
         true,
     ),
     (
         "shuffle_music",
-        "Native random local song, optional literal filter",
+        "Shuffle local songs, including requests for a genre or instrument. Use only the literal search term",
         true,
     ),
     ("get_player_status", "Read player state", false),
@@ -270,13 +300,13 @@ const SPEC: [(&str, &str, bool); 9] = [
     ),
 ];
 pub trait Tools {
-    fn schema(&self) -> Value;
+    fn schema(&self, known_artist: bool) -> Value;
     async fn call(&self, name: &str, args: Value, recent: &mut Vec<Row>) -> Result<Value>;
 }
 impl Tools for Mzk<'_> {
-    fn schema(&self) -> Value {
+    fn schema(&self, known_artist: bool) -> Value {
         Value::Array(SPEC.iter().filter(|(n,..)|*n!="jamendo_music"||self.online).map(|(name,desc,q)|{
- let props=if *name=="discover_music" && self.machine.get(){json!({"query":{"type":"string","maxLength":256},"artist":{"type":"string","enum":["same","different","any"]}})}else if *q{json!({"query":{"type":"string","maxLength":256}})}else{json!({})};
+ let props=if *name=="discover_music" && self.machine.get() && known_artist{json!({"query":{"type":"string","maxLength":256},"artist":{"type":"string","enum":["same","different","any"]}})}else if *q{json!({"query":{"type":"string","maxLength":256}})}else{json!({})};
  let required=if matches!(*name,"play_track"|"jamendo_music"|"search_music"){vec!["query"]}else{vec![]};
  json!({"type":"function","function":{"name":name,"description":desc,"parameters":{"type":"object","properties":props,"required":required,"additionalProperties":false}}})
  }).collect())

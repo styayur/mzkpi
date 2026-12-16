@@ -43,7 +43,7 @@ jobs:
           gh release download "$tag"
           python package.py --verify
 
-      - name: Joint smoke with released mzk Alpha 3
+      - name: Joint smoke with released mzk Alpha 4
         if: github.event_name == 'workflow_dispatch'
         shell: bash
         env:
@@ -52,7 +52,7 @@ jobs:
           platform=linux-x86_64
           ext=""
           if [[ "$RUNNER_OS" == Windows ]]; then platform=windows-x86_64; ext=.exe; fi
-          gh release download v0.1.0-alpha.3 -R styayur/mzk -p "*$platform*" -D companion
+          gh release download v0.1.0-alpha.4 -R styayur/mzk -p "*$platform*" -D companion
           (cd companion && sha256sum -c *.sha256 && python -m zipfile -e *.zip .)
           binary=$(echo companion/mzk-*/mzk$ext)
           chmod +x "$binary"

@@ -1,3 +1,13 @@
+# Discovery 0.2.0
+
+Ubuntu 24.04 under WSL2 ran the native Linux mzk and mzkPi preview archives and Linux mpv v0.42.0 with PulseAudio forwarded through WSLg. Closing a private pseudo-terminal after the launcher exited left playback active. Stereo PCM, 22,050 Hz, zero position change over three seconds paused, 2.99 seconds of progress over three seconds resumed, replacement and EOF were observed. The listener confirmed audio, pause, resume and replacement. This covers the WSLg output route. Bare-metal ALSA devices were not exercised.
+
+Live model tests are opt-in and outside CI. Configure a trusted tool-capable provider and run python tests/live_model.py --live PATH_TO_MZKPI PATH_TO_MZK. Seven synthetic prompts cover two named plays, three guided filters, exploration and status. These dry runs use empty labeled files and cannot establish audio facts. The harness reports misses and does not save responses. A model emitting only prose or text-shaped function calls is unsupported. See release notes for tested combinations.
+
+Synthetic fault tests in mzk exercise 503 recovery, delayed metadata, exhausted retries, invalid data, rate limits and Retry-After. mzkPi checks credential redaction, capability gating and single invocation. Live tests use a registered client ID separately. Slow handshakes during concurrent downloads exhausted the initial two-second connection deadline twice. Only the recovery connection gets the extended window. Neither this policy nor the model can guarantee a working audio CDN.
+
+Linux 真实听音覆盖 WSL2、Ubuntu 用户空间、PulseAudio 与 Windows 扬声器。模型测试和模拟网络故障各自独立，不能替代听感验收。
+
 # Discovery acceptance matrix
 
 Run python tests/joint.py with paths to extracted mzkpi and mzk binaries. It uses an isolated synthetic library without audio or network access.
@@ -12,7 +22,7 @@ Run python tests/joint.py with paths to extracted mzkpi and mzk binaries. It use
 | Real AI and streaming | Local Qwen3 0.6B Q8 via llama.cpp b13363 selected a unique title with Resonance and separately started authorized Jamendo playback. A free exploration prompt returned no matches, motivating deterministic shortcuts. Live API pages differed, weekly and genre queries returned tracks. Earlier network failures remain relevant. No live credentials in CI. |
 | Timing | Candidate eaf1fda, Windows MSVC, one synthetic sorted directory with empty WAV entries. Wall time for sample including launch, seed 42, was 21.0, 21.1, 35.7 and 175.7 ms respectively. These single observations do not measure playback latency. |
 
-Stable remains gated on broader model compatibility, longer listening sessions and real Linux audio. Release notes distinguish candidate observations from published-package rechecks. Checksums do not establish signatures or reproducibility.
+The preview deferred broader model and Linux audio checks to Discovery. Release notes distinguish candidate observations from published-package rechecks. Checksums do not establish signatures or reproducibility.
 
 # Resonance verification
 

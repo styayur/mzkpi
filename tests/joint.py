@@ -18,6 +18,8 @@ with tempfile.TemporaryDirectory() as folder:
     def run(*args):
         return subprocess.check_output(args, env=env, timeout=30).decode().strip()
 
+    caps = json.loads(run(mzk, "machine-v1", '{"op":"capabilities"}'))
+    assert caps["api"] == 1 and "jamendo_retry" in caps["result"]["features"]
     music = root / "音乐"
     music.mkdir()
     for i in range(100):

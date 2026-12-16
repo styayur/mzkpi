@@ -267,3 +267,35 @@ fn exploration_settings_are_data_only() {
         assert!(!d.path().join("effect").exists());
     }
 }
+
+#[test]
+fn jamendo_delegates_retry_once_and_redacts_errors() {
+    for (error, reason) in [
+        ("Jamendo HTTP 429 (no retry)", "rate limited"),
+        ("Jamendo metadata timed out", "metadata"),
+        ("mpv loading confirmation timed out", "unconfirmed"),
+        ("Jamendo HTTP 403 (no retry)", "rejected"),
+    ] {
+        let (d, mut c, h) = server(vec![call("jamendo_music", json!({"query":"piano"}))]);
+        let v = run(
+            c.env("VERSION_TEST", "future")
+                .env("JAMENDO_CLIENT_ID", "fixture")
+                .env("JAMENDO_FAILURE", error)
+                .arg("--online"),
+            1,
+        );
+        assert!(v["error"].as_str().unwrap().contains(reason), "{v}");
+        assert!(d.path().join("attempt").exists());
+        h.join().unwrap();
+    }
+}
+#[test]
+fn local_structured_calls_without_ids() {
+    let r = json!({"choices":[{"finish_reason":"stop","message":{"role":"assistant","tool_calls":[{"function":{"name":"play_track","arguments":{"query":"月"}}}]}}]});
+    let (_d, mut c, h) = server(vec![r]);
+    assert_eq!(
+        run(c.arg("--dry-run"), 0)["result"]["planned"],
+        "play_track"
+    );
+    h.join().unwrap();
+}

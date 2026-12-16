@@ -119,6 +119,7 @@ async fn run(cli: Cli) -> Result<()> {
     let t = Mzk {
         cfg: &cfg,
         machine: std::cell::Cell::new(false),
+        recovery: std::cell::Cell::new(false),
         policy: if bypass {
             Exploration::default()
         } else {
@@ -138,7 +139,7 @@ async fn run(cli: Cli) -> Result<()> {
             let version = t.player_version().await?;
             let state = t.call("get_player_status", json!({}), &mut vec![]).await?;
             show(
-                json!({"mzk":mzk,"mpv":version,"player":state["state"],"model_key_present":env::var_os(&cfg.key_env).is_some(),"jamendo":t.online}),
+                json!({"mzk":mzk,"mpv":version,"player":state["state"],"model_key_present":env::var_os(&cfg.key_env).is_some(),"jamendo":t.online,"jamendo_recovery_supported":t.recovery.get()}),
             );
             return Ok(());
         }

@@ -13,7 +13,7 @@ fn main() {
         let req = &args[1];
         let track = r#"{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","artist_id":"","album":"","label":"春 — 月"}"#;
         let body = if req.contains("\"capabilities\"") {
-            r#"{"version":"future","features":["sample","direct","search","conditional_play","weighted","player"]}"#.to_owned()
+            r#"{"version":"future","features":["sample","direct","search","conditional_play","weighted","player","jamendo_retry"]}"#.to_owned()
         } else if req.contains("\"play\"") {
             assert!(req.contains(&"a".repeat(64)));
             std::fs::write("effect", "play").unwrap();
@@ -30,6 +30,15 @@ fn main() {
         return;
     }
     if args[0] == "p" {
+        if let Ok(marker) = env::var("JAMENDO_FAILURE") {
+            assert_eq!(env::var("MZK_JAMENDO_RETRY").unwrap(), "1");
+            std::fs::OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .open("attempt")
+                .unwrap();
+            eprintln!("mzk: {marker} synthetic-secret");
+        }
         std::process::exit(1)
     }
     if args.len() > 1 && ["--play", "--shuffle"].contains(&args[1].as_str()) {

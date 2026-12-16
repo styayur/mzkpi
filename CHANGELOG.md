@@ -1,5 +1,12 @@
 # Changes
 
+## 0.2.0 — Discovery
+
+- Negotiate bounded Jamendo metadata recovery with mzk Alpha 4. Keep the Alpha 3 local interface and Alpha 2 fallback. Do not replay a player command.
+- Accept structured tool arguments and absent call IDs from local gateways. Expose artist follow-ups only with an identified artist. Add an opt-in live model matrix.
+- Full-catalog exploration, conditional play and session controls graduate from the preview. See docs/VERIFICATION.md for device and model coverage.
+- 支持弱网元数据恢复、更多模型的结构化调用与完整曲库探索。无模型随机仍走原生播放。
+
 ## 0.2.0-alpha.1 — Discovery Preview
 
 Negotiate machine v1, sample all local matches and play by conditional reference. Add artist follow-ups, bounded exploration settings and session inspection. Keep the Alpha 2 text adapter and native offline shuffle.
