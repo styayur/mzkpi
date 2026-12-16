@@ -39,7 +39,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag=$(python package.py --tag)
-          git diff --exit-code "$tag" HEAD -- . ':!.github/workflows/ci.yml'
+          git diff --exit-code "$tag" HEAD -- . ':!.github/workflows/ci.yml' ':!tests/windows_interrupt.py'
           gh release download "$tag"
           python package.py --verify
 

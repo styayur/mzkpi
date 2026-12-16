@@ -11,6 +11,9 @@ import tempfile
 
 
 def check():
+    # Git Bash can pass an inherited ignore-Ctrl+C flag to native children.
+    # Clear it inside our private console before starting the CLI.
+    assert ctypes.windll.kernel32.SetConsoleCtrlHandler(None, False)
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     with tempfile.TemporaryDirectory() as tmp, socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
@@ -43,7 +46,7 @@ if __name__ == "__main__":
         info = subprocess.STARTUPINFO()
         info.dwFlags = subprocess.STARTF_USESHOWWINDOW
         info.wShowWindow = 0
-        subprocess.run([sys.executable, *sys.argv, "isolated"], check=True,
+        subprocess.run([sys.executable, *sys.argv, "isolated"], check=True, stderr=sys.stderr,
                        creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=info, timeout=45)
     else:
         check()
