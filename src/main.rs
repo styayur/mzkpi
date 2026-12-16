@@ -1,0 +1,190 @@
+mod agent;
+mod music;
+mod provider;
+mod tools;
+use clap::{Parser, Subcommand};
+use provider::Config;
+use serde_json::{Value, json};
+use std::{
+    env,
+    io::{self, BufRead, IsTerminal},
+};
+use tools::{Mzk, Tools};
+type Result<T> = std::result::Result<T, &'static str>;
+
+#[derive(Parser)]
+#[command(
+    version,
+    about = "Music agent for mzk · enter a request or use --random"
+)]
+struct Cli {
+    #[arg(short = 'p', long)]
+    prompt: Option<String>,
+    /// Native local shuffle without a model
+    #[arg(long, conflicts_with = "prompt")]
+    random: bool,
+    #[arg(long, global = true)]
+    json: bool,
+    /// Plan changes without starting or controlling playback
+    #[arg(long)]
+    dry_run: bool,
+    /// Allow Jamendo playback via mzk p
+    #[arg(long)]
+    online: bool,
+    /// Built-in strategy name or trusted Markdown file
+    #[arg(long)]
+    skill: Option<String>,
+    #[command(subcommand)]
+    command: Option<Action>,
+}
+#[derive(Subcommand)]
+enum Action {
+    Config,
+    Doctor,
+}
+fn strategy(value: Option<&str>) -> Result<String> {
+    Ok(match value {
+        None => "",
+        Some("deep-focus") => include_str!("../skills/deep-focus.md"),
+        Some("night-listening") => include_str!("../skills/night-listening.md"),
+        Some("music-exploration") => include_str!("../skills/music-exploration.md"),
+        Some("pure-random") => include_str!("../skills/pure-random.md"),
+        Some(path) if path.ends_with(".md") => {
+            return std::fs::read_to_string(path)
+                .ok()
+                .filter(|s| s.len() <= 8192)
+                .ok_or("invalid Markdown strategy");
+        }
+        _ => return Err("unknown skill"),
+    }
+    .into())
+}
+fn emit(v: Value, json_mode: bool) {
+    if json_mode {
+        println!("{}", json!({"ok":true,"result":v}))
+    } else if let Some(s) = v["playing"].as_str() {
+        println!("playing {s}")
+    } else if let Some(s) = v.as_str() {
+        println!("{s}")
+    } else {
+        println!("{v}")
+    }
+}
+async fn run(cli: Cli) -> Result<()> {
+    if cli.command.is_some()
+        && (cli.prompt.is_some() || cli.random || cli.skill.is_some() || cli.dry_run)
+    {
+        return Err("unexpected options for subcommand");
+    }
+    let cfg = Config::load()?;
+    let t = Mzk {
+        cfg: &cfg,
+        dry: cli.dry_run,
+        online: cli.online && env::var_os("JAMENDO_CLIENT_ID").is_some(),
+    };
+    let show = |v| emit(v, cli.json);
+    match cli.command {
+        Some(Action::Config) => {
+            show(json!(cfg));
+            return Ok(());
+        }
+        Some(Action::Doctor) => {
+            t.probe().await?;
+            tools::executable("MZK_MPV", "mpv").ok_or("mpv missing, install >= 0.40")?;
+            show(
+                json!({"mzk":"0.1.0-alpha.2","mpv":"found","model_key_present":env::var_os(&cfg.key_env).is_some(),"jamendo":t.online}),
+            );
+            return Ok(());
+        }
+        None => (),
+    }
+    let skill = strategy(cli.skill.as_deref())?;
+    let mut session = agent::Session::default();
+    let (tx, mut lines) = tokio::sync::mpsc::channel(1);
+    let interactive = cli.prompt.is_none() && !cli.random;
+    if interactive && !io::stdin().is_terminal() {
+        return Err("use -p or --random for non-interactive input");
+    }
+    if interactive {
+        std::thread::spawn(move || {
+            for line in io::stdin().lock().lines() {
+                if tx.blocking_send(line).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+    loop {
+        let line = if interactive {
+            if !cli.json {
+                eprint!("mzkPi › ")
+            }
+            match lines.recv().await {
+                None => return Ok(()),
+                Some(v) => v.map_err(|_| "stdin error")?,
+            }
+        } else {
+            cli.prompt.clone().unwrap_or_default()
+        };
+        let result = async {
+            if interactive {
+                match line.trim() {
+                    "/exit" => return Ok(Value::Null),
+                    "/help" => return Ok(json!("/help /model /status /clear /exit")),
+                    "/model" => return Ok(json!(cfg.model)),
+                    "/clear" => {
+                        session = agent::Session::default();
+                        return Ok(json!("cleared"));
+                    }
+                    _ => (),
+                }
+            }
+            t.probe().await?;
+            if cli.random {
+                return t
+                    .call("shuffle_music", json!({}), &mut session.recent)
+                    .await;
+            }
+            if interactive && line.trim() == "/status" {
+                return t
+                    .call("get_player_status", json!({}), &mut session.recent)
+                    .await;
+            }
+            session.turn(&cfg, &t, &line, &skill, cfg.max_rounds).await
+        }
+        .await;
+        match result {
+            Ok(Value::Null) => return Ok(()),
+            Ok(v) => show(v),
+            Err(e) if interactive => failure(e, cli.json),
+            Err(e) => return Err(e),
+        }
+        if !interactive {
+            return Ok(());
+        }
+    }
+}
+fn failure(e: &str, j: bool) {
+    if j {
+        println!("{}", json!({"ok":false,"error":e}))
+    } else {
+        eprintln!("mzkpi: {e}")
+    }
+}
+#[tokio::main(flavor = "current_thread")]
+async fn main() {
+    let cli = match Cli::try_parse() {
+        Ok(c) => c,
+        Err(e) if e.use_stderr() && env::args_os().any(|s| s == "--json") => {
+            failure("invalid arguments", true);
+            std::process::exit(2)
+        }
+        Err(e) => e.exit(),
+    };
+    let j = cli.json;
+    let r = tokio::select! {r=run(cli)=>r,_=tokio::signal::ctrl_c()=>Err("interrupted")};
+    if let Err(e) = r {
+        failure(e, j);
+        std::process::exit(if e == "interrupted" { 130 } else { 1 })
+    }
+}

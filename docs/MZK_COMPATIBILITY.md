@@ -1,0 +1,23 @@
+# mzk 0.1.0-alpha.2 only
+
+The isolated real Windows CLI returned version mzk 0.1.0-alpha.2, status stopped, the documented empty local message and a tab-separated row with number 1, label 春 — 月 and empty album. Shuffle with that fixture failed for missing mpv. Source confirms display controls including tabs and newlines are stripped from fields. Reject malformed rows and ambiguous direct matches. No stable file handle crosses the CLI. A rescan can race a library edit even after rechecking.
+
+Jamendo search/discover print multiline credits. Track accepts a numeric ID but there is no structured provenance channel. No automatic ID parsing, online browse, track details or next-track API. Jamendo p uses its own fuzzy weighted matching and fallback. Never promise an exact online match. Alpha 1 and unknown versions are refused. Propose upstream versioned JSON pages, immutable references with conditional play, structured errors and explicit feature negotiation.
+
+## Tool contract
+
+All rows require the exact version above. Arguments are JSON objects. Only the first five tools accept query (a nonblank string up to 256 characters, no controls). Unknown fields or calls, unexpected state, process failure and timeout fail the turn. Changes return planned and query in dry-run.
+
+| Tool | Input | Result | Player effect |
+|---|---|---|---|
+| search_music | required query | count up to 40 | none |
+| play_track | required query | playing credit, rejects full pages or nonunique title | start or replace |
+| discover_music | optional query | playing credit, empty page fails | start or replace |
+| shuffle_music | optional query | playing credit, native random | start or replace |
+| jamendo_music | required query, --online and client ID | playing with attribution | start or replace |
+| get_player_status | empty | state | read |
+| pause_music | empty | state paused | pause |
+| resume_music | empty | state playing | resume |
+| stop_music | empty | state stopped | stop |
+
+Only a single display separator can reliably distinguish an artist and title. Embedded separators can be ambiguous. Native shuffle and Jamendo selections are outside recent-row tracking. No mpv capability claims from doctor beyond file presence.

@@ -1,0 +1,7 @@
+# Audit · 2026-12-16
+
+Windows x64, PowerShell 7.7, Git 2.56.1, Cargo and rustc 1.100.1. GNU toolchain available, no MSVC linker on PATH. GitHub CLI authenticated as styayur. Empty workspace, remote lookup unresolved before creation. No mzk or mpv on PATH, no OpenAI key or Jamendo ID detected.
+
+Local sibling mzk f481117 (detached), upstream main 168aefc, [published Alpha 2](https://github.com/styayur/mzk/releases/tag/v0.1.0-alpha.2) at 1f5c8ce. Reviewed CLI dispatch, library labeling, architecture, verification and release notes. Tested Windows tag CI binary from run 48957996666 against a separate profile. See [matrix](MZK_COMPATIBILITY.md).
+
+[Pi](https://pi.dev/) and its [MIT license](https://github.com/earendil-works/pi/blob/main/LICENSE) informed design only. [Agent core](https://github.com/earendil-works/pi/tree/main/packages/agent) validates tool arguments and handles results. [AI](https://github.com/earendil-works/pi/tree/main/packages/ai) separates provider implementations. Adopt both seams with serial calls for a single player. Replace [session branches](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/sessions.md) with volatile recent intent. [Skills](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md) inspire explicit Markdown selection. Exclude scripts and [in-process extensions](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) because OS permissions exceed the music task. No Pi code or assets imported.

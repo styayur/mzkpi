@@ -1,0 +1,177 @@
+use serde_json::{Value, json};
+use std::{
+    fs,
+    io::{BufRead, BufReader, Read, Write},
+    net::TcpListener,
+    process::Command,
+    sync::OnceLock,
+    thread,
+    time::Duration,
+};
+fn fixture() -> (tempfile::TempDir, Command) {
+    static BIN: OnceLock<tempfile::TempDir> = OnceLock::new();
+    let name = format!("模拟 mzk{}", std::env::consts::EXE_SUFFIX);
+    let bin = BIN.get_or_init(|| {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(
+            Command::new("rustc")
+                .args(["tests/fixtures/mock.rs", "-o"])
+                .arg(dir.path().join(&name))
+                .status()
+                .unwrap()
+                .success()
+        );
+        dir
+    });
+    let d = tempfile::tempdir().unwrap();
+    let mut c = Command::new(env!("CARGO_BIN_EXE_mzkpi"));
+    c.current_dir(d.path())
+        .arg("--json")
+        .env_remove("MZKPI_CONFIG")
+        .env("MZKPI_MZK", bin.path().join(name))
+        .env("MZK_MPV", "missing")
+        .env("OPENAI_API_KEY", "synthetic-secret");
+    (d, c)
+}
+fn run(c: &mut Command, code: i32) -> Value {
+    let out = c.output().unwrap();
+    assert_eq!(out.status.code(), Some(code));
+    assert!(out.stderr.is_empty());
+    assert!(!String::from_utf8_lossy(&out.stdout).contains("synthetic-secret"));
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+fn call(name: &str, args: Value) -> Value {
+    json!({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","content":null,"tool_calls":[{"type":"function","id":"abc","function":{"name":name,"arguments":args.to_string()}}]}}]})
+}
+fn server(replies: Vec<Value>) -> (tempfile::TempDir, Command, thread::JoinHandle<()>) {
+    let (d, mut c) = fixture();
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    fs::write(d.path().join("配置.json"),json!({"base_url":format!("http://{}/v1",l.local_addr().unwrap()),"key_env":"OPENAI_API_KEY","timeout_secs":1,"max_rounds":replies.len()}).to_string()).unwrap();
+    c.env("MZKPI_CONFIG", "配置.json").args(["-p", "听月"]);
+    let h = thread::spawn(move || {
+        for (i, r) in replies.into_iter().enumerate() {
+            let (mut stream, _) = l.accept().unwrap();
+            let mut read = BufReader::new(&stream);
+            let mut head = String::new();
+            while !head.ends_with("\r\n\r\n") {
+                assert!(read.read_line(&mut head).unwrap() > 0)
+            }
+            assert!(head.starts_with("POST /v1/chat/completions "));
+            assert!(
+                head.to_lowercase()
+                    .contains("authorization: bearer synthetic-secret")
+            );
+            let size = head
+                .to_lowercase()
+                .lines()
+                .find_map(|s| {
+                    s.strip_prefix("content-length: ")
+                        .map(|s| s.parse().unwrap())
+                })
+                .unwrap();
+            let mut buf = vec![0; size];
+            read.read_exact(&mut buf).unwrap();
+            let v: Value = serde_json::from_slice(&buf).unwrap();
+            assert!(v["tools"].is_array());
+            if i > 0 {
+                assert_eq!(v["messages"][3]["tool_call_id"], "abc");
+                assert!(!v.to_string().contains("春"))
+            }
+            if r.is_null() {
+                thread::sleep(Duration::from_millis(1300));
+                return;
+            }
+            let body = r.to_string();
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            )
+            .unwrap();
+        }
+    });
+    (d, c, h)
+}
+#[test]
+fn protocol() {
+    let (d, mut c, h) = server(vec![
+        call("search_music", json!({"query":"月"})),
+        call("play_track", json!({"query":"月"})),
+    ]);
+    assert_eq!(
+        run(&mut c, 0),
+        json!({"ok":true,"result":{"playing":"春 — 月"}})
+    );
+    assert_eq!(
+        fs::read_to_string(d.path().join("effect")).unwrap(),
+        "local|--play|1|--|月"
+    );
+    h.join().unwrap();
+}
+#[test]
+fn dry_run() {
+    let (d, mut c, h) = server(vec![call("shuffle_music", json!({}))]);
+    assert_eq!(
+        run(c.arg("--dry-run"), 0)["result"]["planned"],
+        "shuffle_music"
+    );
+    assert!(!d.path().join("effect").exists());
+    h.join().unwrap();
+}
+#[test]
+fn errors() {
+    for (r, e) in [
+        (
+            call("shuffle_music", json!({"query":"synthetic-secret"})),
+            "sensitive",
+        ),
+        (call("shell", json!({})), "unregistered"),
+        (call("pause_music", json!({"query":"x"})), "unexpected tool"),
+        (call("get_player_status", json!({})), "unexpected player"),
+        (call("search_music", json!({"query":"月"})), "round limit"),
+        (call("jamendo_music", json!({"query":"test"})), "Jamendo"),
+        (json!({"error":"synthetic-secret"}), "invalid"),
+        (Value::Null, "timeout"),
+    ] {
+        let (_d, mut c, h) = server(vec![r]);
+        let v = run(c.arg("--online").env("JAMENDO_CLIENT_ID", "fixture"), 1);
+        assert!(v["error"].as_str().unwrap().contains(e), "{v}");
+        h.join().unwrap();
+    }
+}
+#[test]
+fn cli() {
+    for (k, v, arg, code, e) in [
+        ("MZKPI_MZK", "missing", "--random", 1, "mzk missing"),
+        ("VERSION_TEST", "old", "--random", 1, "requires"),
+        ("x", "", "doctor", 1, "mpv missing"),
+        ("x", "", "--oops", 2, "arguments"),
+        ("MZKPI_CONFIG", "bad", "config", 1, "invalid"),
+    ] {
+        let (d, mut c) = fixture();
+        fs::write(d.path().join("bad"), r#"{"max_rounds":0}"#).unwrap();
+        assert!(
+            run(c.env(k, v).arg(arg), code)["error"]
+                .as_str()
+                .unwrap()
+                .contains(e)
+        )
+    }
+}
+#[cfg(unix)]
+#[test]
+fn interrupt() {
+    let (_d, mut c, h) = server(vec![Value::Null]);
+    let mut child = c.stdout(std::process::Stdio::piped()).spawn().unwrap();
+    thread::sleep(Duration::from_millis(400));
+    assert!(
+        Command::new("kill")
+            .args(["-INT", &child.id().to_string()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    assert_eq!(child.wait().unwrap().code(), Some(130));
+    h.join().unwrap();
+}
