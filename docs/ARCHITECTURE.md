@@ -1,3 +1,7 @@
+# Assurance
+
+Parse a complete frame before exposing scoped tools. Validate the proposed operation and entire literal again. A direct request permits an identical search first. Artist follow-ups require shortcuts. The adapter alone may dispatch playback. See [Assurance](ASSURANCE.md). Earlier sections below document historical behavior.
+
 # Current request boundaries
 
 The model sees a stable local tool vocabulary. A scope derived from the current request supplies a hint and is enforced again before dispatch. Recognized status and search turns cannot mutate playback. When the two local samplers are confused, an explicit strategy can resolve a query-only call. A direct lookup with no match may drop one sentence-final period in unquoted input and perform one more read. Other errors stop the operation. Old requests and filters never enter the prompt. Recent IDs and the local filter remain available to session shortcuts. Scope detection is heuristic, particularly for mixed or negated language. Use /status and /clear for deterministic control. The model must provide a structured call. One accepted mutation ends the turn, including on failure.

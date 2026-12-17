@@ -1,3 +1,7 @@
+# Assurance 0.3.1
+
+No mzk protocol change. New optional boolean imagine_fallback defaults to false. Unclassified prose and bare provider mentions lose playback authority. Use /jamendo with explicit credentials and --online. Local controls bypass inference.
+
 # Discovery / 兼容性
 
 Prefer mzk Alpha 4. Alpha 3 retains the full local API without network recovery. Other binaries must report matching CLI and machine-v1 versions, api 1 and all six features. Alpha 2 alone uses the older pinned text adapter. The table below is historical for that adapter. For v1, local counts, direct and discovery cover the complete scan. Only an ID returned from a local selection enters play. Replacements are never retried. See [wire contract](https://github.com/styayur/mzk/blob/v0.1.0-alpha.3/docs/MACHINE.md).

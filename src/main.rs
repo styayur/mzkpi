@@ -191,7 +191,7 @@ async fn run(cli: Cli) -> Result<()> {
             if interactive {
                 match line.trim() {
                     "/exit" => return Ok(Value::Null),
-                    "/help" => return Ok(json!("/drift [cue | cue] /imagine scene /near /far /jamendo query /random /explore /wider /another /different /preferences /help /model /status /clear /exit")),
+                    "/help" => return Ok(json!("/drift [cue | cue] /imagine scene /near /far /jamendo query /random /explore /wider /another /different /play title /search term /pause /resume /stop /preferences /help /model /status /clear /exit")),
                     "/model" => return Ok(json!(cfg.model)),
                     "/clear" => {
                         session = agent::Session::default();
@@ -233,7 +233,11 @@ session.turn(&cfg, &t, &line, &skill, cfg.max_rounds).await
 }
 fn failure(e: &str, j: bool) {
     if j {
-        println!("{}", json!({"ok":false,"error":e}))
+        let mut item = json!({"ok":false,"error":e});
+        if e == "interrupted" {
+            item["source"] = json!("cancelled")
+        }
+        println!("{item}")
     } else {
         eprintln!("mzkpi: {e}")
     }

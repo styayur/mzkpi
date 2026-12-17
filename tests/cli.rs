@@ -119,7 +119,10 @@ fn protocol() {
 }
 #[test]
 fn dry_run() {
-    let (d, mut c, h) = server(vec![call("shuffle_music", json!({}))]);
+    let (d, mut c, h) = server_for(
+        "Shuffle jazz",
+        vec![call("shuffle_music", json!({"query":"jazz"}))],
+    );
     assert_eq!(
         run(c.arg("--dry-run"), 0)["result"]["planned"],
         "shuffle_music"
@@ -132,11 +135,11 @@ fn errors() {
     for (r, e) in [
         (
             call("shuffle_music", json!({"query":"synthetic-secret"})),
-            "sensitive",
+            "unexpected tool",
         ),
         (call("shell", json!({})), "unregistered"),
         (call("pause_music", json!({"query":"x"})), "unexpected tool"),
-        (call("get_player_status", json!({})), "unexpected player"),
+        (call("get_player_status", json!({})), "unexpected tool"),
         (call("search_music", json!({"query":"月"})), "round limit"),
         (call("jamendo_music", json!({"query":"test"})), "Jamendo"),
         (json!({"error":"synthetic-secret"}), "invalid"),
@@ -288,7 +291,7 @@ fn jamendo_delegates_retry_once_and_redacts_errors() {
         ("Jamendo HTTP 403 (no retry)", "rejected"),
     ] {
         let (d, mut c, h) = server_for(
-            "Jamendo piano",
+            "Play on Jamendo piano",
             vec![call("jamendo_music", json!({"query":"piano"}))],
         );
         let v = run(
@@ -317,13 +320,33 @@ fn local_structured_calls_without_ids() {
 #[test]
 fn explicit_sampler_keeps_the_filter_and_rejects_other_effects() {
     for (prompt, tool, want) in [
-        ("Explore jazz", "shuffle_music", "exploration"),
-        ("Shuffle jazz", "discover_music", "guided"),
+        ("Explore jazz", "discover_music", "exploration"),
+        ("Shuffle jazz", "shuffle_music", "guided"),
     ] {
         let (d, mut c, h) = server_for(prompt, vec![call(tool, json!({"query":"jazz"}))]);
         let result = run(c.env("VERSION_TEST", "future").arg("--dry-run"), 0);
         assert_eq!(result["result"]["strategy"], want);
         assert_eq!(result["result"]["query"], "jazz");
+        h.join().unwrap();
+        assert!(!d.path().join("effect").exists());
+    }
+    for (prompt, tool) in [
+        ("Explore jazz", "shuffle_music"),
+        ("Shuffle jazz", "discover_music"),
+        ("听月", "shuffle_music"),
+    ] {
+        let (d, mut c, h) = server_for(
+            prompt,
+            vec![call(
+                tool,
+                if prompt == "听月" {
+                    json!({})
+                } else {
+                    json!({"query":"jazz"})
+                },
+            )],
+        );
+        run(&mut c, 1);
         h.join().unwrap();
         assert!(!d.path().join("effect").exists());
     }
@@ -367,7 +390,7 @@ fn pending_jamendo_survives_abrupt_exit_and_degrades_without_storage() {
     let state = tempfile::tempdir().unwrap();
     let start = |root: &std::path::Path| {
         let (d, mut c, h) = server_for(
-            "Jamendo folk",
+            "Play on Jamendo folk",
             vec![call("jamendo_music", json!({"query":"folk"}))],
         );
         c.env("LOCALAPPDATA", root)
@@ -418,7 +441,7 @@ fn cooldown_crosses_processes_but_not_profiles() {
     let state = tempfile::tempdir().unwrap();
     for i in 0..3 {
         let (d, mut c, h) = server_for(
-            "Jamendo piano",
+            "Play on Jamendo piano",
             vec![call("jamendo_music", json!({"query":"piano"}))],
         );
         if i != 2 {
@@ -552,4 +575,42 @@ fn invalid_or_unauthorized_routes_fail_closed() {
         run(c.env("VERSION_TEST", "future").args(["-p", prompt]), 1);
         assert!(!d.path().join("effect").exists());
     }
+}
+
+#[test]
+fn imagination_fallback_is_explicit_and_never_replays() {
+    let malformed = json!({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"bad"}}]});
+    for (reply, enabled, source) in [
+        (malformed.clone(), false, None),
+        (malformed, true, Some("local_protocol_fallback")),
+        (
+            call("suggest_words", json!({"query":"missing"})),
+            false,
+            Some("local_after_ai"),
+        ),
+        (
+            call("suggest_words", json!({"query":"night"})),
+            true,
+            Some("ai"),
+        ),
+        (call("play_track", json!({"query":"night"})), true, None),
+    ] {
+        let (d, mut c, h) = server_for("/imagine dusk | moon", vec![reply]);
+        let path = d.path().join("配置.json");
+        let mut cfg: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        cfg["imagine_fallback"] = json!(enabled);
+        fs::write(path, cfg.to_string()).unwrap();
+        let v = run(c.env("VERSION_TEST", "future"), i32::from(source.is_none()));
+        h.join().unwrap();
+        assert_eq!(v["result"]["source"].as_str(), source);
+        assert_eq!(d.path().join("effect").exists(), source.is_some());
+    }
+    let (d, mut c, h) = server_for(
+        "/imagine dusk | moon",
+        vec![call("suggest_words", json!({"query":"night"}))],
+    );
+    let v = run(c.env("VERSION_TEST", "future").env("UNCONFIRMED", "1"), 1);
+    h.join().unwrap();
+    assert_eq!(v["error"], "track confirmation failed, check player");
+    assert!(d.path().join("effect").exists());
 }

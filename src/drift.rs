@@ -53,14 +53,16 @@ async fn imagine(p: &impl ModelProvider, scene: &str) -> Result<Vec<String>> {
             &schema,
         )
         .await?;
-    let err = "expected one word suggestion, try /drift";
+    if !msg["refusal"].is_null() || !msg["function_call"].is_null() {
+        return Err("suggestion refused or conflicting");
+    }
+    let err = "invalid suggestion format";
     let calls = msg["tool_calls"].as_array().ok_or(err)?;
     if calls.len() != 1
         || calls[0]["function"]["name"] != "suggest_words"
-        || !msg["refusal"].is_null()
-        || !msg["function_call"].is_null()
+        || (!calls[0]["type"].is_null() && calls[0]["type"] != "function")
     {
-        return Err(err);
+        return Err("unexpected suggestion tool");
     }
     let args = &calls[0]["function"]["arguments"];
     let words: Suggestion = match args.as_str() {
@@ -68,7 +70,7 @@ async fn imagine(p: &impl ModelProvider, scene: &str) -> Result<Vec<String>> {
         None => serde_json::from_value(args.clone()),
     }
     .map_err(|_| err)?;
-    parse(&words.query)
+    parse(&words.query).map_err(|_| err)
 }
 
 impl agent::Session {
@@ -98,9 +100,11 @@ impl agent::Session {
         }
         let far = matches!(cmd, "/far" | "走远点");
         let near = matches!(cmd, "/near" | "沿着听");
-        if (far || near) && !arg.is_empty() {
+        if (far || near || cmd == "随风听") && !arg.is_empty() {
             return Err("use /drift with a new cue");
         }
+        let mut anchor_only = None;
+        let mut protocol_fallback = false;
         let cues = if cmd == "/imagine" {
             let (scene, anchor) = arg
                 .split_once('|')
@@ -113,11 +117,25 @@ impl agent::Session {
             }) {
                 return Err("use /imagine scene | one local cue");
             }
-            let mut words = imagine(t.cfg, scene).await?;
+            let mut words = match imagine(t.cfg, scene).await {
+                Ok(words) => words,
+                Err(
+                    "invalid suggestion format"
+                    | "invalid Granite call array"
+                    | "missing Granite call"
+                    | "invalid Granite arguments"
+                    | "invalid model JSON",
+                ) if t.cfg.imagine_fallback && anchor.is_some() => {
+                    protocol_fallback = true;
+                    Vec::new()
+                }
+                Err(e) => return Err(e),
+            };
             if let Some(a) = anchor
                 && !words.iter().any(|w| w.eq_ignore_ascii_case(a))
             {
                 words.truncate(3);
+                anchor_only = Some(a);
                 words.push(a.to_owned());
             }
             words
@@ -139,7 +157,9 @@ impl agent::Session {
         } else {
             cues.clone()
         };
-        order.shuffle(&mut rand::rng());
+        // Keep the authorized local cue behind all model candidates.
+        let n = order.len() - usize::from(anchor_only.is_some());
+        order[..n].shuffle(&mut rand::rng());
         let excluded = far && self.recent.last().is_some_and(|r| !r.artist_id.is_empty());
         let mut out = t.drift(&order, far, &mut self.recent).await?;
         let term = out["matched"].as_str().unwrap_or_default().to_owned();
@@ -150,6 +170,21 @@ impl agent::Session {
         } else {
             format!("literal match “{term}”")
         });
+        let source = if protocol_fallback {
+            "local_protocol_fallback"
+        } else if anchor_only == Some(term.as_str()) {
+            "local_after_ai"
+        } else if cmd == "/imagine" {
+            "ai"
+        } else if wander {
+            "open"
+        } else {
+            "local"
+        };
+        out["source"] = json!(source);
+        if cmd == "/imagine" {
+            out["route"] = json!(format!("{source} · literal match “{term}”"));
+        }
         out["cues"] = json!(cues);
         self.cues = cues;
         self.filter = (!term.is_empty()).then_some(term);

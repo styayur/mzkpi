@@ -13,156 +13,220 @@ pub enum Scope {
     Guided,
     Explore,
     Online,
-    Local,
 }
 
+// Require an entire command frame. Quoted payloads are opaque data.
+fn parse(input: &str) -> (Scope, Option<&str>) {
+    use Scope::*;
+    let blocked = (Blocked, None);
+    if input.contains(char::is_control) {
+        return blocked;
+    }
+    let text = input.trim().trim_end_matches(['.', '。', '!', '！']);
+    let lower = text.to_ascii_lowercase();
+    let cmd = lower
+        .strip_prefix("please ")
+        .or_else(|| lower.strip_prefix('请'))
+        .unwrap_or(&lower);
+    let raw = &text[text.len() - cmd.len()..];
+    let control = match cmd.trim_end_matches(['?', '？']) {
+        "what is playing"
+        | "what is playing now"
+        | "what's playing"
+        | "what’s playing"
+        | "what is the current playback status"
+        | "is it paused"
+        | "is it playing"
+        | "status"
+        | "now playing"
+        | "播放状态"
+        | "状态"
+        | "正在播放什么"
+        | "现在在播什么"
+        | "在放什么"
+        | "现在在放什么"
+        | "暂停了吗" => Some(Status),
+        s if s.ends_with("还在播放吗") || s.ends_with("是什么歌") => Some(Status),
+        _ => None,
+    };
+    if let Some(scope) = control {
+        return (scope, None);
+    }
+    for (verb, scope) in [
+        ("pause", Pause),
+        ("resume", Resume),
+        ("stop", Stop),
+        ("暂停", Pause),
+        ("恢复", Resume),
+        ("继续", Resume),
+        ("停止", Stop),
+    ] {
+        if matches!(
+            cmd.strip_prefix(verb),
+            Some(
+                "" | "一下"
+                    | "音乐"
+                    | "播放"
+                    | " music"
+                    | " playback"
+                    | " the music"
+                    | " the player"
+            )
+        ) {
+            return (scope, None);
+        }
+    }
+    for (open, close) in [('《', '》'), ('“', '”'), ('"', '"')] {
+        if let Some((before, rest)) = raw.split_once(open) {
+            let Some((title, after)) = rest.split_once(close) else {
+                return blocked;
+            };
+            if title.trim().is_empty() || title.contains(['《', '》', '“', '”', '"']) {
+                return blocked;
+            }
+            let frame = (
+                before.trim().to_ascii_lowercase(),
+                after.trim().to_ascii_lowercase(),
+            );
+            let scope = match (frame.0.as_str(), frame.1.as_str()) {
+                (
+                    "播放" | "点播" | "帮我播放" | "帮我点播" | "为我点播" | "我想听" | "再次播放"
+                    | "换成" | "下一曲我选" | "播放本地曲目" | "放" | "听",
+                    "" | "吧",
+                )
+                | (
+                    "play"
+                    | "play the song"
+                    | "play the track"
+                    | "put on"
+                    | "play local"
+                    | "play the song titled"
+                    | "play the song named",
+                    "" | "please" | "for me",
+                )
+                | ("能帮我点一首", "吗" | "吗？") => Named,
+                ("播放本地曲目", suffix)
+                    if suffix.strip_prefix("，歌名是")
+                        == Some(title.to_ascii_lowercase().as_str()) =>
+                {
+                    Named
+                }
+                ("搜索" | "查找" | "search" | "search for", "") => Search,
+                ("play on jamendo" | "在线播放", "") => Online,
+                _ => return blocked,
+            };
+            return (scope, Some(title.trim()));
+        }
+    }
+    for (scope, prefixes) in [
+        (Search, &["搜索", "查找", "search for ", "search "][..]),
+        (
+            Guided,
+            &[
+                "随机播放一首",
+                "随机播放一些",
+                "随机播放本地",
+                "播放一些",
+                "来点",
+                "放点",
+                "shuffle local tracks matching ",
+                "shuffle local music matching ",
+                "shuffle some ",
+                "shuffle music matching ",
+                "shuffle ",
+            ],
+        ),
+        (
+            Explore,
+            &[
+                "探索一些",
+                "探索本地",
+                "explore local music matching ",
+                "explore local ",
+                "explore some ",
+                "explore music matching ",
+                "explore ",
+            ],
+        ),
+        (Online, &["play on jamendo ", "play online ", "在线播放"]),
+        (
+            Named,
+            &[
+                "play the local song titled ",
+                "play the song titled ",
+                "play the song named ",
+                "i'd like the track titled ",
+                "play ",
+                "播放",
+                "听",
+            ],
+        ),
+    ] {
+        if let Some(prefix) = prefixes.iter().find(|p| cmd.starts_with(**p)) {
+            let mut q = raw[prefix.len()..].trim();
+            if scope == Explore {
+                q = q.strip_suffix(" with artist diversity").unwrap_or(q)
+            }
+            let words = q.to_ascii_lowercase();
+            if q.is_empty()
+                || q.chars().count() > 64
+                || !q
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || matches!(c, '-' | ' '))
+                || words.split_whitespace().count() > 4
+                || words.split_whitespace().any(|w| {
+                    matches!(
+                        w,
+                        "and"
+                            | "or"
+                            | "then"
+                            | "if"
+                            | "but"
+                            | "not"
+                            | "no"
+                            | "never"
+                            | "without"
+                            | "instead"
+                            | "online"
+                            | "jamendo"
+                            | "stop"
+                            | "pause"
+                            | "resume"
+                            | "play"
+                            | "later"
+                            | "maybe"
+                            | "random"
+                            | "search"
+                            | "shuffle"
+                    )
+                })
+                || [
+                    "不", "别", "吗", "么", "还是", "或者", "然后", "再", "先", "联网", "在线",
+                    "暂停", "停止", "播放", "随机", "搜索", "什么", "哪", "是否", "明天",
+                ]
+                .iter()
+                .any(|w| q.contains(w))
+                || (scope == Online && q.split_whitespace().count() != 1)
+            {
+                return blocked;
+            }
+            return (scope, Some(q));
+        }
+    }
+    blocked
+}
+pub fn literal(scope: Scope, input: &str) -> Option<&str> {
+    let (actual, q) = parse(input);
+    if actual == scope { q } else { None }
+}
 impl Scope {
     pub fn for_request(input: &str) -> Self {
-        let lower = input.to_lowercase();
-        // A keyword inside a quoted song title is not an action or online consent.
-        let masked;
-        let text = if let Some((before, after)) = [('《', '》'), ('“', '”'), ('"', '"')]
-            .iter()
-            .find_map(|&(open, close)| {
-                let (before, rest) = lower.split_once(open)?;
-                let (_, after) = rest.split_once(close)?;
-                Some((before, after))
-            }) {
-            masked = format!("{before}《》{after}");
-            masked.trim()
-        } else {
-            lower.trim()
-        };
-        let command = text
-            .trim_end_matches(['.', '。', '!', '！'])
-            .trim_start_matches("please ")
-            .trim_start_matches('请');
-        let controls = |verb: &str| {
-            command.strip_prefix(verb).is_some_and(|rest| {
-                matches!(
-                    rest,
-                    "" | "一下"
-                        | "音乐"
-                        | "播放"
-                        | " music"
-                        | " playback"
-                        | " the music"
-                        | " the player"
-                )
-            })
-        };
-        let has = |terms: &[&str]| terms.iter().any(|term| text.contains(term));
-        let word = |term: &str| {
-            text.split(|c: char| !c.is_alphanumeric())
-                .any(|w| w == term)
-        };
-        if text.matches('《').count() > 1
-            || (text.contains('《') && text.contains(['“', '"']))
-            || word("no")
-            || word("not")
-            || word("never")
-            || has(&[
-                "请勿",
-                "禁止",
-                "别给",
-                "别帮",
-                "先别",
-                "暂不",
-                "不播放",
-                "不放",
-                "不播",
-                "不要",
-                "别再",
-                "不准",
-                "别暂停",
-                "别停止",
-                "别继续",
-                "别联网",
-                "不想听",
-                "别放",
-                "别播",
-                "not online",
-                "no jamendo",
-                "don't ",
-                "don’t ",
-                "do not ",
-                "without vocals",
-                "no vocals",
-                "no playback",
-                "never play",
-            ])
-        {
-            Self::Blocked
-        } else if has(&[
-            "播放吗",
-            "正在听啥",
-            "播放了吗",
-            "正在播放的",
-            "现在放的",
-            "还在播",
-            "在放吗",
-            "暂停了吗",
-            "is it paused",
-            "is playback",
-            "are you playing",
-            "在播吗",
-            "是什么歌",
-            "什么歌曲",
-            "播的什么",
-            "还在放吗",
-            "播放了什么",
-            "what is on",
-            "what’s playing",
-            "is it playing",
-            "what are you playing",
-            "在播放哪",
-            "正在放哪",
-            "播的是",
-            "播放的是",
-            "playing?",
-            "playing now",
-            "状态",
-            "在播什么",
-            "正在播放什么",
-            "在放什么",
-            "在听什么",
-            "what's playing",
-            "what is playing",
-            "what song is",
-            "what track is",
-            "now playing",
-            "is music playing",
-        ]) || word("status")
-        {
-            Self::Status
-        } else if has(&["搜索", "查找", "几首", "多少首", "how many"]) || word("search") {
-            Self::Search
-        } else if text.ends_with(['?', '？', '吗', '么']) || word("or") || has(&["还是", "或者"])
-        {
-            Self::Blocked
-        } else if controls("暂停") || controls("pause") {
-            Self::Pause
-        } else if controls("恢复") || controls("继续") || controls("resume") {
-            Self::Resume
-        } else if controls("停止") || controls("stop") {
-            Self::Stop
-        } else if word("online") || has(&["jamendo", "在线", "联网"]) {
-            Self::Online
-        } else if has(&["《", "歌名", "曲名"]) || word("titled") || word("named") {
-            Self::Named
-        } else if has(&["探索", "发掘"]) || word("explore") || word("discover") {
-            Self::Explore
-        } else if has(&["随机", "播放一些", "来点", "放点"]) || word("shuffle") || word("random")
-        {
-            Self::Guided
-        } else {
-            Self::Local
-        }
+        parse(input).0
     }
 
     pub fn required(self) -> Option<&'static str> {
         Some(match self {
-            Self::Blocked | Self::Local => return None,
+            Self::Blocked => return None,
             Self::Status => "get_player_status",
             Self::Pause => "pause_music",
             Self::Resume => "resume_music",
@@ -193,125 +257,41 @@ impl Scope {
             tools.retain(|t| t["function"]["name"] != "jamendo_music");
         }
         if let Some(name) = self.required() {
+            tools.retain(|t| {
+                t["function"]["name"] == name
+                    || (self == Self::Named && t["function"]["name"] == "search_music")
+            });
             system.push_str(&format!(" For this request use {name}."));
         }
         Ok(())
     }
 
     pub fn validate(self, input: &str, name: &str, args: &Value) -> Result<()> {
-        if self == Self::Blocked
-            || self.required().is_some_and(|n| n != name)
-            || (name == "jamendo_music" && self != Self::Online)
-        {
-            return Err(if name == "jamendo_music" {
-                "Jamendo requires an explicit online request"
-            } else {
-                "tool does not match current request"
-            });
-        }
-        if matches!(name, "pause_music" | "stop_music" | "resume_music") && self == Self::Local {
+        let (actual, term) = parse(input);
+        if self != actual || self == Self::Blocked {
             return Err("unexpected tool for current request");
         }
-        if name == "play_track" {
-            let q = args["query"].as_str().unwrap_or("").trim().to_lowercase();
-            if q.is_empty() {
-                return Err("query required");
-            }
-            let lower = input.trim().to_lowercase();
-            // A short old title must not match the start of a longer new one.
-            if !lower.match_indices(&q).any(|(at, _)| {
-                let before = lower[..at].chars().next_back();
-                let after = lower[at + q.len()..].chars().next();
-                let embedded = before.is_some_and(|c| c.is_ascii_alphanumeric())
-                    && q.starts_with(|c: char| c.is_ascii_alphanumeric());
-                !embedded && after.is_none_or(|c| !c.is_alphanumeric())
-            }) {
-                return Err("title is not a complete term in this request");
-            }
+        if name == "jamendo_music" && self != Self::Online {
+            return Err("Jamendo requires an explicit online request");
         }
-        if name == "play_track" || (name == "search_music" && self == Self::Search) {
-            let lower = input.trim().to_lowercase();
-            let query = args["query"].as_str().unwrap_or("").trim().to_lowercase();
-            for (open, close) in [('《', '》'), ('“', '”'), ('"', '"')] {
-                if let Some((_, rest)) = lower.split_once(open)
-                    && rest
-                        .split_once(close)
-                        .is_none_or(|(title, _)| title.trim() != query)
-                {
-                    return Err("title differs from current request");
-                }
-            }
-            if self == Self::Search
-                && (query.is_empty()
-                    || !lower.contains(&query)
-                    || literal(self, input).is_some_and(|term| term.to_lowercase() != query))
-            {
-                return Err("search differs from current request");
-            }
+        if self.required() != Some(name) && !(self == Self::Named && name == "search_music") {
+            return Err("unexpected tool or unregistered action for current request");
         }
-        if let Some(q) = args["query"].as_str().filter(|_| {
-            matches!(
-                name,
-                "play_track" | "jamendo_music" | "shuffle_music" | "discover_music"
-            )
-        }) {
-            let text = input.to_lowercase();
-            let query = q.to_lowercase();
-            if !text.contains(&query) {
-                return Err("sensitive or unrelated query, use a literal term in this request");
+        let obj = args.as_object().ok_or("expected object")?;
+        if let Some(term) = term {
+            let q = args["query"].as_str().ok_or("query required")?;
+            let punctuation = self == Self::Named
+                && input.trim_end().ends_with(q)
+                && q.strip_suffix(['.', '。']) == Some(term);
+            if obj.len() != 1 || (!punctuation && term.to_lowercase() != q.to_lowercase()) {
+                return Err("sensitive or unrelated query, repeat the complete literal term");
             }
+        } else if !obj.is_empty() {
+            return Err("unexpected tool parameter");
         }
         Ok(())
     }
 }
-
-// Normalize only explicit, simple literal filters. Preserve the user's
-// original input for validation. Do not translate the actual library term.
-pub fn literal(scope: Scope, input: &str) -> Option<&str> {
-    let text = input.trim().trim_end_matches(['.', '。', '!', '！']);
-    let lower = text.to_ascii_lowercase();
-    let prefixes: &[&str] = match scope {
-        Scope::Search => &["搜索", "查找", "search for ", "search "],
-        Scope::Guided => &[
-            "随机播放一首",
-            "随机播放一些",
-            "播放一些",
-            "来点",
-            "放点",
-            "shuffle local music matching ",
-            "shuffle some ",
-            "shuffle music matching ",
-        ],
-        Scope::Explore => &[
-            "探索一些",
-            "探索本地",
-            "explore local music matching ",
-            "explore local ",
-            "explore some ",
-            "explore music matching ",
-        ],
-        _ => return None,
-    };
-    let start = prefixes.iter().find(|p| lower.starts_with(**p))?.len();
-    let tail = &text[start..];
-    let q = if scope == Scope::Explore && lower[start..].ends_with(" with artist diversity") {
-        &tail[..tail.len() - " with artist diversity".len()]
-    } else {
-        tail
-    };
-    let q = q.trim();
-    if q.is_empty()
-        || q.chars().count() > 64
-        || !q
-            .chars()
-            .all(|c| c.is_alphanumeric() || matches!(c, '-' | '&' | ' '))
-        || q.split_whitespace().count() > 4
-    {
-        return None;
-    }
-    Some(q)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -337,7 +317,7 @@ mod tests {
                 .is_err()
         );
         assert!(
-            Scope::Local
+            Scope::Blocked
                 .validate("hello", "stop_music", &json!({}))
                 .is_err()
         );

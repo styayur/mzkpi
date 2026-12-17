@@ -1,4 +1,6 @@
-# mzkPi · Serendipity
+# mzkPi · Assurance
+
+无需模型可用 `/play 完整曲名`、`/search 关键词`、`/pause`、`/resume`、`/stop`、`/status`、`/random`。自然语言请用书名号标明曲名。仅提到 Jamendo 不授权播放。详见[可靠性设计](docs/ASSURANCE.md)。
 
 [下载](https://github.com/styayur/mzkpi/releases) · [English](README.md)
 
@@ -23,7 +25,7 @@
 
 夜晚、雨天、安静、紧张、爵士和钢琴有内置联想。也可用 `/drift 河流 | 海 | ocean` 自定最多四条字面线索。随机决定先试哪个词，所有词都找不到新曲时才允许近期重复。/near 沿着线索听。/far 放开主题，已知上位本地艺术家时排除对方。再用 /near 可以回来。直接输入 /drift 或“随风听”，有线索时四分之一概率走出主题，无线索时全库探索。只匹配曲库文字，不保证听感。JSON 的 total 只统计选中词。
 
-配置模型后试试 `/imagine 暴雨中的海面 | ocean`。模型只收到场景，提供一个联想词，竖线后的可选本地词也参与抽签。协议错误或没有匹配时停止。/jamendo jazz 仅在 --online 且有凭据时向 mzk 明确提交查询。/clear 或 /random 清空线索。单次可用 `mzkpi --dry-run -p "/drift 夜晚"`。详见[设计与实验](docs/SERENDIPITY.md)。
+配置模型后试试 `/imagine 暴雨中的海面 | ocean`。模型只收到场景，提供一个联想词，无新命中时再试竖线后的本地词。配置 `"imagine_fallback":true` 也允许格式错误后使用该词。/jamendo jazz 仅在 --online 且有凭据时向 mzk 明确提交查询。/clear 或 /random 清空线索。单次可用 `mzkpi --dry-run -p "/drift 夜晚"`。详见[设计与实验](docs/SERENDIPITY.md)。
 
 ## Granite 本机兼容模式
 
@@ -50,7 +52,7 @@ mzkpi --random
 ```powershell
 mzkpi config
 mzkpi --dry-run -p "随机播放本地钢琴曲"
-mzkpi --skill music-exploration -p "在本地 jazz 里探索一首"
+mzkpi --skill music-exploration -p "探索本地 jazz"
 mzkpi --json -p "暂停"
 mzkpi
 ```

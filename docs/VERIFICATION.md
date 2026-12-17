@@ -1,3 +1,7 @@
+# Assurance
+
+Run `python tests/assurance.py PATH_TO_PI` from the repository root with rustc available. The synthetic provider proposes correct calls for positives, stale terms or unauthorized actions otherwise. Compare exact plans, refusals and wrong plans separately. Any wrong plan or missing positive fails. A second TSV may be supplied outside the checkout. See [report](ASSURANCE.md) and the [release](https://github.com/styayur/mzkpi/releases/tag/v0.3.1).
+
 # Discovery 0.2.3
 
 Run cargo test --workspace for simulated provider and mzk responses. The alternating CLI test checks the actual search argv for equally sized results and rejects stale calls in fresh processes. The crash test kills the client while a synthetic child is pending. Unit tests inject times for expiry. No public credentials, provider requests or sound in CI.
