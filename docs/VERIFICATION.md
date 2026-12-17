@@ -1,6 +1,18 @@
+# Discovery 0.2.3
+
+Run cargo test --workspace for simulated provider and mzk responses. The alternating CLI test checks the actual search argv for equally sized results and rejects stale calls in fresh processes. The crash test kills the client while a synthetic child is pending. Unit tests inject times for expiry. No public credentials, provider requests or sound in CI.
+
+Run python tests/holdout.py PI MZK and python tests/unseen.py PI MZK with absolute executable paths and an explicit local MZKPI_CONFIG. These opt-in provider requests may cost money. Each test uses one terminal with four alternating title requests and four requests expected to avoid playback. The second set was written after runtime freeze. Score exact direct plans separately from withheld plans. Errors count as withheld only on the latter four, never as successful understanding. A nonzero exit signals at least one miss. These are small internal checks, not third-party evaluations.
+
+The client masks titles, restricts tools, rewrites some requests and may adapt Granite arrays. A successful plan with a live model measures that combined pipeline. Neither a rejection nor a local fallback demonstrates a provider call. Empty WAV fixtures prove no decoding. Confirm audio separately using player state, advancing mpv time-pos with audio-params, then human listening.
+
+For an isolated interruption drill serve a 300-second PCM WAV (mono 44100 Hz, 16-bit) on loopback at 8820 bytes per 98 ms. Use real mpv with --no-config --idle=yes --ao=null --cache=yes --cache-secs=3 and a private IPC socket. Close the response after 125 seconds and reject reconnects. Sample time-pos, audio-params and idle-active before and after. Run mzkpi --random in a separate test library with a missing config and unreachable HTTPS proxy. This tests mpv buffering and local isolation only. Live Jamendo is a separate authorized test.
+
+原 16 轮只有一个点播曲名，搜索只验数量。新增 CLI 模拟测试检查等量搜索的实际参数，真实模型预演检查交替曲名。第二组请求在运行时代码冻结后编写。程序会限制工具并改写部分请求，预演分数不能当成模型独立工具命中率。拒绝和出错仅计入未生成播放计划，不算正确理解。回环断流用真实 mpv 和合成音频，不能证明 Jamendo 自动恢复或扬声器可听。
+
 # Discovery 0.2.2
 
-The opt-in provider harness in tests/live_model.py accepts --live, --live-session or --live-long followed by absolute paths to mzkPi and mzk. The long run uses one terminal for 16 bilingual requests including title changes, status, search counts, literal shuffle and exploration. It checks returned terms and candidate counts, flags unexpected direct plans and excludes local status fallback. It uses empty labeled files and never proves audible sound. Provider calls may cost money. Granite results include explicit function selection and strict array adaptation. See release notes for live results.
+The opt-in provider harness in tests/live_model.py accepts --live, --live-session or --live-long followed by absolute paths to mzkPi and mzk. The long run uses one terminal for 16 bilingual requests reusing only one named title (月), status, search counts, literal shuffle and exploration. It checks playback plan terms and candidate counts. Search only checks count equals one and cannot distinguish two equal-sized sets. It flags unexpected direct plans and excludes local status fallback. It uses empty labeled files and never proves audible sound. Provider calls may cost money. Granite results include explicit function selection and strict array adaptation. See release notes for live results.
 
 Separate CI tests simulate rate limits across processes, check exclusive locks and expiry, isolate profiles, and reject malformed, duplicate, unscoped and unsolicited Granite calls. Real service and audio checks run separately.
 

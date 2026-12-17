@@ -4,6 +4,12 @@ Prefer mzk Alpha 4. Alpha 3 retains the full local API without network recovery.
 
 推荐 Alpha 4。Alpha 3 可继续使用完整本地接口，缺少弱网恢复。兼容程序必须通过能力检查。模型无法传入播放 ID，发现和点播均在本机完成。曲目引用基于路径、大小与修改时间，不能检测同时间同大小的替换。
 
+## 0.2.3
+
+Same mzk contract. Under the OS lock the client attempts to write a 45-second deadline before launching mzk p. On normal return it clears the pending deadline and applies the 5 or 60 second failure policy if applicable. Abrupt exit releases the lock but leaves any recorded deadline. This limits overlapping submissions, without guaranteeing cancellation of an orphan, atomic disk updates or recovery from clock jumps. An unusable directory limits protection to the session. Metadata retry ends at playback handoff. There is no mid-stream reconnection policy in mzkPi.
+
+接口不变。发起 mzk p 前在锁内尝试记录 45 秒期限，正常返回后清除，再按故障类型设置 5 秒或 60 秒冷却。异常退出释放锁，保留已写入的期限。不能保证孤立子进程终止、磁盘更新原子性或系统时钟跳变时的保护。目录不可用时仅会话内冷却。元数据重试不覆盖播放中断流。
+
 ## 0.2.2
 
 The optional granite_tools boolean is valid only on loopback. For a scoped request the client sends one function definition and names it with tool_choice. Standard tool_calls are still supported. A server that places its call array in message.content must return exactly one JSON object inside an array with name and arguments. Only the specified query or empty control arguments are accepted. No Markdown, prose, array batches, arbitrary tools or automatic fallback from default mode. Unclassified requests use the default protocol. Some templates or gateway versions may not work.

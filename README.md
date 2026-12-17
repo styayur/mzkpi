@@ -4,6 +4,8 @@
 
 Ask for a song in the terminal. mzkPi translates intent into constrained music tools. [mzk Alpha 4](https://github.com/styayur/mzk/releases/tag/v0.1.0-alpha.4) searches and controls detached mpv. One song per request. No server or GUI. Independent MIT project inspired by [Pi](https://pi.dev/)'s provider, session and tool design, with no affiliation or endorsement.
 
+Quote one exact title or give a short literal search. Ambiguous questions, alternatives and negatives can be rejected, including polite requests. Some unrecognized wording can still produce a wrong plan. Check uncertain requests with --dry-run. After interruption a shared Jamendo deadline may remain for up to 45 seconds from dispatch. A dropped stream may end when the buffer runs out. There is no automatic stream resume.
+
 ## First listen
 
 Extract the Windows or Linux x86-64 archive, compare its SHA-256 with SHA256SUMS, and put the binary on PATH. Alternatively use stable Rust and native build tools with `cargo build --locked --release`. Install mzk **0.1.0-alpha.4** and mpv **0.40+** separately on absolute PATH entries or set absolute MZKPI_MZK and MZK_MPV paths.

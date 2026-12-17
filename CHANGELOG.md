@@ -1,5 +1,13 @@
 # Changes
 
+## 0.2.3 — Discovery
+
+- Check quoted titles and simple search terms against the current turn. Reject more ambiguous or negative requests.
+- Retain a bounded deadline if interrupted while waiting for Jamendo. No protocol or dependency changes.
+- Correct the 16-turn evidence and separate held-out evaluation from provider and playback checks.
+
+修正带引号点播和简单搜索的当前轮校验，收紧否定和歧义请求，补上异常退出后的有限保护期。更正原测试覆盖说明，未修改 mzk 接口及依赖。
+
 ## 0.2.2 — Discovery
 
 - Normalize simple bilingual requests and require a literal filter for constrained exploration. Keep status, search and explicit controls separate.
