@@ -245,7 +245,7 @@ impl Mzk<'_> {
         self.machine.set(true);
         Ok(v.into())
     }
-    fn check_sensitive(&self, q: &str) -> Result<()> {
+    pub fn check_sensitive(&self, q: &str) -> Result<()> {
         if [&self.cfg.key_env[..], "JAMENDO_CLIENT_ID", "OPENAI_API_KEY"]
             .iter()
             .any(|key| env::var(key).is_ok_and(|s| !s.is_empty() && q.contains(&s)))
@@ -293,6 +293,7 @@ impl Mzk<'_> {
         let v = match self.rpc(req).await {
             Err(NO_MATCH)
                 if name == "play_track"
+                    && !input.trim_start().starts_with("/play ")
                     && q.ends_with(['.', '。'])
                     && input.trim_end().ends_with(q)
                     && q.chars().count() > 1
@@ -321,19 +322,53 @@ impl Mzk<'_> {
             );
         }
     }
-    // Never send these local labels or their frequencies to a provider.
+    // machine-v1 rescans on every page. Bound both work and memory.
+    // A partial page must never stand in for a full sampling population.
+    async fn group(&self, term: &str) -> Result<Option<Value>> {
+        let mut rows = Vec::new();
+        let mut ids = std::collections::HashSet::new();
+        let mut expected = None;
+        loop {
+            let offset = rows.len();
+            let mut page = self
+                .rpc(json!({"op":"search","query":term,"limit":256,"offset":offset}))
+                .await?;
+            let n = page["total"].as_u64().ok_or("missing count")?;
+            if expected.is_some_and(|v| v != n) {
+                return Err("catalog changed");
+            }
+            if n > trail::LIMIT as u64 {
+                return Ok(None);
+            }
+            expected = Some(n);
+            let Value::Array(items) = page["rows"].take() else {
+                return Err("invalid catalog");
+            };
+            if (offset > 0 || page.get("offset").is_some()) && page["offset"] != offset
+                || items.len() != (n as usize - offset).min(256)
+            {
+                return Err("incomplete catalog page");
+            }
+            for row in items {
+                let id = row["id"].as_str().ok_or("invalid track")?;
+                if !ids.insert(id.to_owned()) {
+                    return Err("catalog changed");
+                }
+                rows.push(row);
+            }
+            if rows.len() == n as usize {
+                page["rows"] = Value::Array(rows);
+                page["offset"] = json!(0);
+                return Ok(Some(page));
+            }
+        }
+    }
+
     pub async fn vocabulary(&self) -> Result<Option<Vec<String>>> {
-        let page = self
-            .rpc(json!({"op":"search","query":"","limit":256}))
-            .await?;
-        let total = page["total"].as_u64().ok_or("missing count")?;
-        if total > 256 {
+        let Some(page) = self.group("").await? else {
             return Ok(None);
-        }
+        };
         let rows = page["rows"].as_array().ok_or("invalid catalog")?;
-        if rows.len() != total as usize {
-            return Err("incomplete catalog");
-        }
         let mut labels = Vec::new();
         for row in rows {
             let label = row["label"].as_str().ok_or("invalid catalog label")?;
@@ -355,33 +390,26 @@ impl Mzk<'_> {
         }
         if let Some(cues) = detour
             && !cues.is_empty()
+            && let Some(mut page) = self.group("").await?
         {
-            let mut page = self
-                .rpc(json!({"op":"search","query":"","limit":256}))
+            let reason = trail::away(&mut page, cues, recent, self.policy.recent_window)?;
+            let (v, _) = trail::draw(&[page], recent, self.policy, 1, &mut rand::rng())?;
+            let mut out = self
+                .finish(v, "discover_music", "", "drift", recent)
                 .await?;
-            if page["total"].as_u64().ok_or("missing count")? <= 256 {
-                let reason = trail::away(&mut page, cues, recent, self.policy.recent_window)?;
-                let (v, _) = trail::draw(&[page], recent, self.policy, 1, &mut rand::rng())?;
-                let mut out = self
-                    .finish(v, "discover_music", "", "drift", recent)
-                    .await?;
-                out["matched"] = json!("");
-                out["sampler"] = json!("detour");
-                out["basis"] = json!(reason);
-                return Ok(out);
-            }
+            out["matched"] = json!("");
+            out["sampler"] = json!("detour");
+            out["basis"] = json!(reason);
+            return Ok(out);
         }
         // No partial page may enter the lottery. Large groups retain mzk's
         // full-library reservoir, including its artist and recency policy.
         let mut pages = Vec::new();
         if terms.len() > 1 {
             for term in terms {
-                let page = self
-                    .rpc(json!({"op":"search","query":term,"limit":256}))
-                    .await?;
-                if page["total"].as_u64().ok_or("missing count")? > 256 {
+                let Some(page) = self.group(term).await? else {
                     break;
-                }
+                };
                 pages.push(page);
             }
             if pages.len() == terms.len() {
@@ -410,7 +438,22 @@ impl Mzk<'_> {
             {
                 req["without"] = json!(row.artist_id);
             }
-            match self.rpc(req).await {
+            let mut sample = self.rpc(req.clone()).await;
+            // After exhaustion, prefer any other eligible row to an immediate
+            // repeat. This is a read before the only conditional play.
+            if let Ok(v) = &sample
+                && self.policy.recent_window > 0
+                && v["relaxed"] == true
+                && v["total"].as_u64().is_some_and(|n| n > 1)
+                && let Some(last) = recent.last()
+                && v["track"]["id"] == last.id
+            {
+                req["exclude"] = json!([last.id]);
+                let mut alternate = self.rpc(req).await?;
+                alternate["total"] = v["total"].clone();
+                sample = Ok(alternate);
+            }
+            match sample {
                 Err(NO_MATCH) => continue,
                 Err(e) => return Err(e),
                 Ok(v) if v["relaxed"] == true => {
@@ -427,6 +470,9 @@ impl Mzk<'_> {
             .finish(v, "discover_music", term, "drift", recent)
             .await?;
         out["sampler"] = json!("reservoir");
+        if terms.len() > 1 || detour.is_some_and(|c| !c.is_empty()) {
+            out["basis"] = json!("large group, full-library sampler without cue comparison");
+        }
         out["matched"] = json!(term);
         Ok(out)
     }

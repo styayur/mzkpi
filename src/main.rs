@@ -132,8 +132,16 @@ async fn run(cli: Cli) -> Result<()> {
     }
     let bypass = cli.random
         || matches!(
-            cli.prompt.as_deref(),
-            Some("随机来一首" | "回到完全随机" | "/random")
+            cli.prompt.as_deref().map(str::trim),
+            Some(
+                "随机来一首"
+                    | "回到完全随机"
+                    | "/random"
+                    | "随机播放"
+                    | "随机播放一首"
+                    | "shuffle"
+                    | "play random music"
+            )
         );
     let cfg = if bypass {
         Config::default()
@@ -217,6 +225,11 @@ async fn run(cli: Cli) -> Result<()> {
                     _ => (),
                 }
             }
+            let trimmed = line.trim();
+            let (cmd, arg) = trimmed.split_once(char::is_whitespace).unwrap_or((trimmed, ""));
+            if matches!(cmd, "/trail" | "/leave" | "/back" | "/distance") {
+                return session.trail.edit(cmd, arg.trim(), &mut session.cues, &mut session.filter);
+            }
             t.probe().await?;
             if cli.random {
                 // The standalone fast path has no history to maintain.
@@ -227,14 +240,10 @@ async fn run(cli: Cli) -> Result<()> {
                     .call("shuffle_music", json!({}), &mut session.recent, "")
                     .await;
             }
-            if interactive && line.trim() == "/status" {
-                return t
-                    .call("get_player_status", json!({}), &mut session.recent, "")
-                    .await;
-            }
-            if let Some(result)=session.journey(&t,&line).await{return result;}
-            if let Some(result)=session.shortcut(&t,&line).await{return result;}
-session.turn(&cfg, &t, &line, &skill, cfg.max_rounds).await
+            if let Some(result) = session.journey(&t, &line).await { return result; }
+            if let Some(result) = session.shortcut(&t, &line).await { return result; }
+            t.check_sensitive(&line)?;
+            session.turn(&cfg, &t, &line, &skill, cfg.max_rounds).await
         }
         .await;
         match result {
