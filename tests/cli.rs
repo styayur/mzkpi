@@ -28,6 +28,8 @@ fn fixture() -> (tempfile::TempDir, Command) {
     c.current_dir(d.path())
         .arg("--json")
         .env_remove("MZKPI_CONFIG")
+        .env("LOCALAPPDATA", d.path())
+        .env("XDG_STATE_HOME", d.path())
         .env("MZKPI_MZK", bin.path().join(name))
         .env("MZK_MPV", "missing")
         .env("OPENAI_API_KEY", "synthetic-secret");
@@ -357,5 +359,64 @@ fn title_punctuation_is_only_relaxed_after_a_miss_on_unquoted_text() {
         }
         h.join().unwrap();
         assert!(!d.path().join("effect").exists());
+    }
+}
+
+#[test]
+fn cooldown_crosses_processes_but_not_profiles() {
+    let state = tempfile::tempdir().unwrap();
+    for i in 0..3 {
+        let (d, mut c, h) = server_for(
+            "Jamendo piano",
+            vec![call("jamendo_music", json!({"query":"piano"}))],
+        );
+        if i != 2 {
+            c.env("LOCALAPPDATA", state.path())
+                .env("XDG_STATE_HOME", state.path());
+        }
+        let v = run(
+            c.env("VERSION_TEST", "future")
+                .env("JAMENDO_CLIENT_ID", "fixture")
+                .env("JAMENDO_FAILURE", "Jamendo HTTP 429 (no retry)")
+                .arg("--online"),
+            1,
+        );
+        h.join().unwrap();
+        assert_eq!(d.path().join("attempt").exists(), i != 1);
+        assert_eq!(
+            v["error"].as_str().unwrap().contains("cooling down"),
+            i == 1
+        );
+    }
+    let data = fs::read_to_string(state.path().join("mzkpi/jamendo.until")).unwrap();
+    assert!(data.parse::<u128>().is_ok());
+    let (d, mut c) = fixture();
+    run(
+        c.env("LOCALAPPDATA", state.path())
+            .env("XDG_STATE_HOME", state.path())
+            .arg("--random"),
+        0,
+    );
+    assert!(d.path().join("effect").exists());
+}
+
+#[test]
+fn granite_array_is_opt_in_and_scoped() {
+    let content = r#"[{"name":"play_track","arguments":{"query":"月"}}]"#;
+    for (enabled, prompt, ok) in [
+        (false, "播放《月》", false),
+        (true, "播放《月》", true),
+        (true, "播放《风》", false),
+        (true, "播放一些爵士乐", false),
+    ] {
+        let response = json!({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":content}}]});
+        let (d, mut c, h) = server_for(prompt, vec![response]);
+        let path = d.path().join("配置.json");
+        let mut cfg: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        cfg["granite_tools"] = json!(enabled);
+        fs::write(path, cfg.to_string()).unwrap();
+        run(&mut c, if ok { 0 } else { 1 });
+        h.join().unwrap();
+        assert_eq!(d.path().join("effect").exists(), ok);
     }
 }

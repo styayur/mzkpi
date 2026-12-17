@@ -10,6 +10,8 @@ pub struct Config {
     pub key_env: String,
     pub timeout_secs: u64,
     pub max_rounds: u8,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub granite_tools: bool,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -19,6 +21,7 @@ impl Default for Config {
             key_env: "OPENAI_API_KEY".into(),
             timeout_secs: 30,
             max_rounds: 5,
+            granite_tools: false,
         }
     }
 }
@@ -44,7 +47,7 @@ impl Config {
                 .key_env
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b == b'_')
-            || (c.key_env.is_empty() && !local)
+            || ((c.key_env.is_empty() || c.granite_tools) && !local)
             || !(1..=180).contains(&c.timeout_secs)
             || !(1..=12).contains(&c.max_rounds)
         {
@@ -54,22 +57,36 @@ impl Config {
     }
 }
 pub trait ModelProvider {
+    fn granite_tools(&self) -> bool {
+        false
+    }
     async fn next(&self, messages: &[Value], tools: &Value) -> Result<Value>;
 }
 impl ModelProvider for Config {
+    fn granite_tools(&self) -> bool {
+        self.granite_tools
+    }
     async fn next(&self, messages: &[Value], tools: &Value) -> Result<Value> {
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(self.timeout_secs))
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|_| "HTTP setup failed")?;
+        let expected = tools
+            .as_array()
+            .filter(|v| self.granite_tools && v.len() == 1)
+            .and_then(|v| v[0]["function"]["name"].as_str());
+        let choice = match expected {
+            Some(name) => json!({"type":"function","function":{"name":name}}),
+            None => json!("auto"),
+        };
         let mut req = client
             .post(format!(
                 "{}/chat/completions",
                 self.base_url.trim_end_matches('/')
             ))
             .json(
-                &json!({"model":self.model,"messages":messages,"tools":tools,"tool_choice":"auto"}),
+                &json!({"model":self.model,"messages":messages,"tools":tools,"tool_choice":choice}),
             );
         if !self.key_env.is_empty() {
             let key = env::var(&self.key_env)
@@ -105,6 +122,11 @@ impl ModelProvider for Config {
             )
         {
             return Err("invalid or incomplete model response");
+        }
+        if let Some(name) = expected
+            && msg["tool_calls"].is_null()
+        {
+            return granite::decode(msg, name);
         }
         Ok(msg.clone())
     }

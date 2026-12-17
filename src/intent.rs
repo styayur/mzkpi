@@ -84,7 +84,7 @@ impl Scope {
         }
     }
 
-    fn required(self) -> Option<&'static str> {
+    pub fn required(self) -> Option<&'static str> {
         Some(match self {
             Self::Blocked | Self::Local => return None,
             Self::Status => "get_player_status",
@@ -166,4 +166,50 @@ impl Scope {
         }
         Ok(())
     }
+}
+
+// Normalize only explicit, simple literal filters. Preserve the user's
+// original input for validation. Do not translate the actual library term.
+pub fn literal(scope: Scope, input: &str) -> Option<&str> {
+    let text = input.trim().trim_end_matches(['.', '。', '!', '！']);
+    let lower = text.to_ascii_lowercase();
+    let prefixes: &[&str] = match scope {
+        Scope::Guided => &[
+            "随机播放一首",
+            "随机播放一些",
+            "播放一些",
+            "来点",
+            "放点",
+            "shuffle local music matching ",
+            "shuffle some ",
+            "shuffle music matching ",
+        ],
+        Scope::Explore => &[
+            "探索一些",
+            "探索本地",
+            "explore local music matching ",
+            "explore local ",
+            "explore some ",
+            "explore music matching ",
+        ],
+        _ => return None,
+    };
+    let start = prefixes.iter().find(|p| lower.starts_with(**p))?.len();
+    let tail = &text[start..];
+    let q = if scope == Scope::Explore && lower[start..].ends_with(" with artist diversity") {
+        &tail[..tail.len() - " with artist diversity".len()]
+    } else {
+        tail
+    };
+    let q = q.trim();
+    if q.is_empty()
+        || q.chars().count() > 64
+        || !q
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '-' | '&' | ' '))
+        || q.split_whitespace().count() > 4
+    {
+        return None;
+    }
+    Some(q)
 }

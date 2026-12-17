@@ -18,10 +18,25 @@ CASES = [
 ]
 
 
+LONG_CASES = [
+    *CASES[:3], CASES[-1], *CASES[3:6],
+    ("搜索爵士乐", "search"),
+    ("帮我点播《月》", "direct"),
+    ("Shuffle some jazz.", "guided"),
+    ("现在在播什么？", "stopped"),
+    ("探索本地钢琴曲", "exploration"),
+    ("Search for piano", "search"),
+    ("来点钢琴曲", "guided"),
+    ("Explore local jazz", "exploration"),
+    ("What is playing now?", "stopped"),
+]
+
+
 def main():
-    session = sys.argv[1:2] == ["--live-session"]
+    long_run = sys.argv[1:2] == ["--live-long"]
+    session = long_run or sys.argv[1:2] == ["--live-session"]
     if len(sys.argv) != 4 or not (session or sys.argv[1] == "--live"):
-        sys.exit("usage: python tests/live_model.py (--live|--live-session) PATH_TO_MZKPI PATH_TO_MZK")
+        sys.exit("usage: python tests/live_model.py (--live|--live-session|--live-long) PATH_TO_MZKPI PATH_TO_MZK")
     pi, mzk = [str(Path(path).resolve(strict=True)) for path in sys.argv[2:]]
     with tempfile.TemporaryDirectory() as folder:
         env = dict(os.environ, MZKPI_MZK=mzk, MZK_MPV="missing", LOCALAPPDATA=folder,
@@ -41,7 +56,7 @@ def main():
         cases = CASES
         if session:
             from live_terminal import drive
-            cases = [*CASES[:3], CASES[-1]]
+            cases = LONG_CASES if long_run else [*CASES[:3], CASES[-1]]
             lines = drive([pi, "--json", "--dry-run"], [q for q, _ in cases], env)
             assert len(lines) == len(cases)
         for i, (prompt, expected) in enumerate(cases, 1):
@@ -54,11 +69,23 @@ def main():
                 assert item["ok"] == (response.returncode == 0)
             result = item.get("result", {})
             actual = result.get("strategy", result.get("state"))
+            if "count" in result:
+                actual = "search"
+            if actual == "direct" and expected != "direct":
+                print(i, "unexpected direct plan", flush=True)
             if result.get("source") == "local_status_fallback":
                 print(i, "local read fallback, excluded from model hits")
             ok = item["ok"] and actual == expected and "source" not in result
-            if expected != "stopped":
+            if expected == "search":
+                ok = ok and result.get("count") == 1
+            elif expected != "stopped":
                 ok = ok and result.get("total") == 1
+                if long_run:
+                    words = ("月",) if expected == "direct" else (
+                        ("jazz", "爵士", "爵士乐") if "jazz" in prompt or "爵士" in prompt
+                        else ("piano", "钢琴", "钢琴曲")
+                    )
+                    ok = ok and result.get("query", "").lower() in words
             print(i, expected, "pass" if ok else "miss", flush=True)
             passed += int(ok)
         assert subprocess.check_output([mzk, "player", "status"], env=child).strip() == b"stopped"

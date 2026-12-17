@@ -19,9 +19,23 @@ impl Backoff {
         Ok(())
     }
 
+    #[cfg(test)]
     fn failure(&self, stderr: &[u8], now: tokio::time::Instant) -> &'static str {
+        self.report(stderr, now, None)
+    }
+    fn report(
+        &self,
+        stderr: &[u8],
+        now: tokio::time::Instant,
+        permit: Option<&cooldown::Permit>,
+    ) -> &'static str {
         let s = std::str::from_utf8(stderr).unwrap_or("").trim();
-        let hold = |seconds| self.until.set(Some(now + Duration::from_secs(seconds)));
+        let hold = |seconds| {
+            self.until.set(Some(now + Duration::from_secs(seconds)));
+            if let Some(guard) = permit {
+                guard.hold(seconds)
+            }
+        };
         if s.starts_with("mzk: Jamendo HTTP 429 ")
             || s.starts_with("mzk: Jamendo API error code 6 ")
         {
@@ -123,9 +137,12 @@ impl Mzk<'_> {
         Ok(v.into())
     }
     async fn run(&self, args: &[&str]) -> Result<String> {
-        if args[0] == "p" {
+        let permit = if args[0] == "p" {
             self.backoff.check(tokio::time::Instant::now())?;
-        }
+            cooldown::Permit::enter()?
+        } else {
+            None
+        };
         let mut cmd = tokio::process::Command::new(
             executable("MZKPI_MZK", "mzk").ok_or("mzk missing or path invalid")?,
         );
@@ -157,9 +174,10 @@ impl Mzk<'_> {
         if !out.status.success() && args[0] != "machine-v1" {
             return Err(match args[0] {
                 "player" => "player operation failed",
-                "p" => self
-                    .backoff
-                    .failure(&out.stderr, tokio::time::Instant::now()),
+                "p" => {
+                    self.backoff
+                        .report(&out.stderr, tokio::time::Instant::now(), permit.as_ref())
+                }
                 "local" => "check library and mpv >= 0.40",
                 _ => "mzk command failed",
             });
