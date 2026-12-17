@@ -44,10 +44,16 @@ fn call(name: &str, args: Value) -> Value {
     json!({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","content":null,"tool_calls":[{"type":"function","id":"abc","function":{"name":name,"arguments":args.to_string()}}]}}]})
 }
 fn server(replies: Vec<Value>) -> (tempfile::TempDir, Command, thread::JoinHandle<()>) {
+    server_for("听月", replies)
+}
+fn server_for(
+    prompt: &str,
+    replies: Vec<Value>,
+) -> (tempfile::TempDir, Command, thread::JoinHandle<()>) {
     let (d, mut c) = fixture();
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     fs::write(d.path().join("配置.json"),json!({"base_url":format!("http://{}/v1",l.local_addr().unwrap()),"key_env":"OPENAI_API_KEY","timeout_secs":1,"max_rounds":replies.len()}).to_string()).unwrap();
-    c.env("MZKPI_CONFIG", "配置.json").args(["-p", "听月"]);
+    c.env("MZKPI_CONFIG", "配置.json").args(["-p", prompt]);
     let h = thread::spawn(move || {
         for (i, r) in replies.into_iter().enumerate() {
             let (mut stream, _) = l.accept().unwrap();
@@ -202,7 +208,10 @@ fn reject_batch_before_play() {
 }
 #[test]
 fn dry_direct_requires_hit() {
-    let (d, mut c, h) = server(vec![call("play_track", json!({"query":"absent"}))]);
+    let (d, mut c, h) = server_for(
+        "play absent",
+        vec![call("play_track", json!({"query":"absent"}))],
+    );
     run(c.arg("--dry-run"), 1);
     h.join().unwrap();
     assert!(!d.path().join("effect").exists());
@@ -276,7 +285,10 @@ fn jamendo_delegates_retry_once_and_redacts_errors() {
         ("mpv loading confirmation timed out", "unconfirmed"),
         ("Jamendo HTTP 403 (no retry)", "rejected"),
     ] {
-        let (d, mut c, h) = server(vec![call("jamendo_music", json!({"query":"piano"}))]);
+        let (d, mut c, h) = server_for(
+            "Jamendo piano",
+            vec![call("jamendo_music", json!({"query":"piano"}))],
+        );
         let v = run(
             c.env("VERSION_TEST", "future")
                 .env("JAMENDO_CLIENT_ID", "fixture")

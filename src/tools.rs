@@ -2,24 +2,56 @@ use crate::*;
 use music::Row;
 use std::{path::PathBuf, process::Stdio, time::Duration};
 
-// Map only known diagnostics. Never replay an operation or relay provider output.
-fn jamendo_error(stderr: &[u8]) -> &'static str {
-    let s = std::str::from_utf8(stderr).unwrap_or("").trim();
-    if s.starts_with("mzk: Jamendo HTTP 429 ") || s.starts_with("mzk: Jamendo API error code 6 ") {
-        "Jamendo rate limited, wait before requesting another track"
-    } else if s.starts_with("mzk: Jamendo API error code ")
-        || s.starts_with("mzk: Jamendo HTTP 401 ")
-        || s.starts_with("mzk: Jamendo HTTP 403 ")
-    {
-        "Jamendo rejected the request, check JAMENDO_CLIENT_ID and application status"
-    } else if s.starts_with("mzk: Jamendo ") {
-        "Jamendo metadata unavailable, check network or use --random"
-    } else if s.starts_with("mzk: no playable, licensed") {
-        "no eligible Jamendo match, try a different literal query"
-    } else {
-        "Jamendo playback unconfirmed, check mzk player status before retrying"
+// The core owns the metadata retry. After it fails, suppress bursts in this
+// process without ever replaying a command or blocking offline playback.
+#[derive(Default)]
+pub struct Backoff {
+    until: std::cell::Cell<Option<tokio::time::Instant>>,
+}
+impl Backoff {
+    fn check(&self, now: tokio::time::Instant) -> Result<()> {
+        if self.until.get().is_some_and(|until| now < until) {
+            return Err(
+                "Jamendo cooling down after network failure or rate limit, try local playback",
+            );
+        }
+        Ok(())
+    }
+
+    fn failure(&self, stderr: &[u8], now: tokio::time::Instant) -> &'static str {
+        let s = std::str::from_utf8(stderr).unwrap_or("").trim();
+        let hold = |seconds| self.until.set(Some(now + Duration::from_secs(seconds)));
+        if s.starts_with("mzk: Jamendo HTTP 429 ")
+            || s.starts_with("mzk: Jamendo API error code 6 ")
+        {
+            hold(60);
+            "Jamendo rate limited, wait at least one minute before another request"
+        } else if s.starts_with("mzk: Jamendo API error code ")
+            || s.starts_with("mzk: Jamendo HTTP 401 ")
+            || s.starts_with("mzk: Jamendo HTTP 403 ")
+        {
+            "Jamendo rejected the request, check JAMENDO_CLIENT_ID and application status"
+        } else if s.starts_with("mzk: Jamendo metadata timed out") {
+            hold(5);
+            "Jamendo metadata timeout, wait five seconds or use --random"
+        } else if s.starts_with("mzk: Jamendo connection failed")
+            || s.starts_with("mzk: Jamendo metadata interrupted")
+            || ["408", "502", "503", "504"]
+                .iter()
+                .any(|code| s.starts_with(&format!("mzk: Jamendo HTTP {code}")))
+        {
+            hold(5);
+            "Jamendo metadata connection interrupted or service unavailable, wait five seconds or use --random"
+        } else if s.starts_with("mzk: Jamendo ") {
+            "Jamendo metadata unavailable, check network or use --random"
+        } else if s.starts_with("mzk: no playable, licensed") {
+            "no eligible Jamendo match, try a different literal query"
+        } else {
+            "Jamendo playback unconfirmed, check mzk player status before retrying"
+        }
     }
 }
+
 pub fn executable(var: &str, name: &str) -> Option<PathBuf> {
     let valid = |p: &PathBuf| {
         p.is_absolute()
@@ -40,6 +72,7 @@ pub struct Mzk<'a> {
     pub machine: std::cell::Cell<bool>,
     pub recovery: std::cell::Cell<bool>,
     pub online: bool,
+    pub backoff: Backoff,
 }
 impl Mzk<'_> {
     pub async fn player_version(&self) -> Result<String> {
@@ -89,6 +122,9 @@ impl Mzk<'_> {
         Ok(v.into())
     }
     async fn run(&self, args: &[&str]) -> Result<String> {
+        if args[0] == "p" {
+            self.backoff.check(tokio::time::Instant::now())?;
+        }
         let mut cmd = tokio::process::Command::new(
             executable("MZKPI_MZK", "mzk").ok_or("mzk missing or path invalid")?,
         );
@@ -120,7 +156,9 @@ impl Mzk<'_> {
         if !out.status.success() && args[0] != "machine-v1" {
             return Err(match args[0] {
                 "player" => "player operation failed",
-                "p" => jamendo_error(&out.stderr),
+                "p" => self
+                    .backoff
+                    .failure(&out.stderr, tokio::time::Instant::now()),
                 "local" => "check library and mpv >= 0.40",
                 _ => "mzk command failed",
             });
@@ -451,5 +489,37 @@ impl Tools for Mzk<'_> {
             }
         }
         Ok(json!({"playing":credit}))
+    }
+}
+
+#[cfg(test)]
+mod backoff_tests {
+    use super::*;
+    #[test]
+    fn temporary_failures_and_limits_expire_without_replaying() {
+        let b = Backoff::default();
+        let now = tokio::time::Instant::now();
+        for (err, seconds) in [
+            ("metadata timed out", 5),
+            ("metadata interrupted", 5),
+            ("connection failed", 5),
+            ("HTTP 503", 5),
+            ("HTTP 429 (no retry)", 60),
+            ("API error code 6 (no retry)", 60),
+        ] {
+            let msg = b.failure(format!("mzk: Jamendo {err} secret").as_bytes(), now);
+            assert!(!msg.contains("secret"));
+            assert!(b.check(now + Duration::from_secs(seconds - 1)).is_err());
+            assert!(b.check(now + Duration::from_secs(seconds)).is_ok());
+        }
+        let b = Backoff::default();
+        for err in [
+            "mzk: no playable, licensed",
+            "mzk: Jamendo HTTP 403 (no retry)",
+            "unconfirmed",
+        ] {
+            b.failure(err.as_bytes(), now);
+            assert!(b.check(now).is_ok());
+        }
     }
 }

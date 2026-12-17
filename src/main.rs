@@ -1,4 +1,5 @@
 mod agent;
+mod intent;
 mod music;
 mod provider;
 mod tools;
@@ -117,6 +118,7 @@ async fn run(cli: Cli) -> Result<()> {
         Config::load()?
     };
     let t = Mzk {
+        backoff: Default::default(),
         cfg: &cfg,
         machine: std::cell::Cell::new(false),
         recovery: std::cell::Cell::new(false),
