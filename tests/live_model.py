@@ -54,7 +54,9 @@ def main():
                 assert item["ok"] == (response.returncode == 0)
             result = item.get("result", {})
             actual = result.get("strategy", result.get("state"))
-            ok = item["ok"] and actual == expected
+            if result.get("source") == "local_status_fallback":
+                print(i, "local read fallback, excluded from model hits")
+            ok = item["ok"] and actual == expected and "source" not in result
             if expected != "stopped":
                 ok = ok and result.get("total") == 1
             print(i, expected, "pass" if ok else "miss", flush=True)

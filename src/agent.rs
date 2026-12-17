@@ -93,6 +93,22 @@ impl Session {
                 }
             }
             let calls = &msg["tool_calls"];
+            // A recognized status question authorizes a local read only.
+            // Discard a stale proposal or prose. Keep the fallback visible
+            // so provider benchmarks cannot count it as a model tool hit.
+            if scope == intent::Scope::Status
+                && (calls.is_null()
+                    || calls.as_array().is_some_and(|a| {
+                        a.is_empty()
+                            || (a.len() == 1 && a[0]["function"]["name"] != "get_player_status")
+                    }))
+            {
+                let mut result = t
+                    .call("get_player_status", json!({}), &mut self.recent, input)
+                    .await?;
+                result["source"] = json!("local_status_fallback");
+                return Ok(result);
+            }
             if calls.is_null() || calls == &json!([]) {
                 return last
                     .ok_or("no tool call, clarify the request or configure a tool-capable model");
@@ -232,8 +248,24 @@ mod tests {
             let result = session
                 .turn(&Provider(prompt, "月"), &tools, prompt, "", 2)
                 .await;
-            assert_eq!(result.is_ok(), ok, "{prompt}");
+            if matches!(
+                prompt,
+                "What is the current playback status?" | "月还在播放吗？" | "月是什么歌"
+            ) {
+                assert_eq!(result.unwrap()["source"], "local_status_fallback");
+            } else {
+                assert_eq!(result.is_ok(), ok, "{prompt}");
+            }
         }
-        assert_eq!(tools.0.into_inner(), ["play_track", "play_track"]);
+        assert_eq!(
+            tools.0.into_inner(),
+            [
+                "play_track",
+                "get_player_status",
+                "get_player_status",
+                "get_player_status",
+                "play_track"
+            ]
+        );
     }
 }

@@ -25,7 +25,7 @@ mzkpi --skill music-exploration -p "Explore local jazz"
 mzkpi
 ```
 
-Interactive commands are /random, /help, /model, /status, /clear and /exit. Each model turn receives only the current request and strategy. Use /another or /different to reuse the local filter. Repeat the full title for a new direct request. Status and search intents are read-only when recognized. Use /status for deterministic status. Ctrl+C cancels pending work. JSON emits one object per result with ok and result or error. Exit 0 success, 1 operation, 2 parse error, 130 interruption. Dry runs may contact the model and read the library. They never verify playback.
+Interactive commands are /random, /help, /model, /status, /clear and /exit. Each model turn receives only the current request and strategy. Use /another or /different to reuse the local filter. Repeat the full title for a new direct request. Status and search intents are read-only when recognized. For recognized status questions, a missing or unrelated call can fall back to a local status read, marked local_status_fallback in JSON. Use /status for deterministic status. Ctrl+C cancels pending work. JSON emits one object per result with ok and result or error. Exit 0 success, 1 operation, 2 parse error, 130 interruption. Dry runs may contact the model and read the library. They never verify playback.
 
 ## Online recovery
 

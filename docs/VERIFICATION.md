@@ -1,6 +1,6 @@
 # Discovery 0.2.1
 
-Run python tests/live_model.py --live-session PATH_TO_MZKPI PATH_TO_MZK with an explicitly configured tool-capable provider. It uses one isolated terminal for a named title, two different filters and a status question. Compare with --live for seven independent prompts. Each may incur provider costs. Both use synthetic labels and dry runs. See release notes for actual observations. CI separately injects stale structured calls and simulates network errors and cooldown expiry.
+Run python tests/live_model.py --live-session PATH_TO_MZKPI PATH_TO_MZK with an explicitly configured tool-capable provider. It uses one isolated terminal for a named title, two different filters and a status question. Compare with --live for seven independent prompts. Each may incur provider costs. Local status fallback is excluded from provider hits. Both use synthetic labels and dry runs. See release notes for actual observations. CI separately injects stale structured calls and simulates network errors and cooldown expiry.
 
 真实模型多轮测试全程预演。播放证据与模型策略命中率分开记录，模拟故障不计为真实网络验收。
 
