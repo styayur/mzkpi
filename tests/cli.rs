@@ -506,3 +506,50 @@ fn alternating_targets_and_equal_size_searches_are_bound_to_the_turn() {
         }
     }
 }
+
+#[test]
+fn local_drift_and_word_suggestions_cannot_dispatch_other_tools() {
+    let (d, mut c) = fixture();
+    let v = run(
+        c.env("VERSION_TEST", "future")
+            .args(["--dry-run", "-p", "/drift 紧张"]),
+        0,
+    );
+    assert_eq!(
+        v["result"]["cues"],
+        json!(["悬疑", "suspense", "frantic", "battle"])
+    );
+    assert!(!d.path().join("effect").exists());
+    let (d, mut c, h) = server_for(
+        "/imagine dusk",
+        vec![call("suggest_words", json!({"query":"night|月"}))],
+    );
+    let v = run(c.env("VERSION_TEST", "future"), 0);
+    h.join().unwrap();
+    assert_eq!(v["result"]["cues"], json!(["night", "月"]));
+    assert!(d.path().join("effect").exists());
+    for reply in [
+        call("stop_music", json!({})),
+        call("suggest_words", json!({"query":"night","id":"x"})),
+        call("suggest_words", json!({"query":"night|synthetic-secret"})),
+    ] {
+        let (d, mut c, h) = server_for("/imagine dusk", vec![reply]);
+        run(c.env("VERSION_TEST", "future"), 1);
+        h.join().unwrap();
+        assert!(!d.path().join("effect").exists());
+    }
+}
+#[test]
+fn invalid_or_unauthorized_routes_fail_closed() {
+    for prompt in [
+        "/near",
+        "/far song",
+        "/drift a||b",
+        "/drift a|b|c|d|e",
+        "/jamendo moon",
+    ] {
+        let (d, mut c) = fixture();
+        run(c.env("VERSION_TEST", "future").args(["-p", prompt]), 1);
+        assert!(!d.path().join("effect").exists());
+    }
+}

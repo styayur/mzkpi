@@ -1,5 +1,6 @@
 mod agent;
 mod cooldown;
+mod drift;
 mod granite;
 mod intent;
 mod music;
@@ -96,7 +97,10 @@ fn emit(v: Value, json_mode: bool) {
     if json_mode {
         println!("{}", json!({"ok":true,"result":v}))
     } else if let Some(s) = v["playing"].as_str() {
-        println!("playing {s}")
+        println!("playing {s}");
+        if let Some(reason) = v["route"].as_str() {
+            println!("  {reason}  ·  /near   /drift   /far");
+        }
     } else if let Some(s) = v.as_str() {
         println!("{s}")
     } else {
@@ -187,7 +191,7 @@ async fn run(cli: Cli) -> Result<()> {
             if interactive {
                 match line.trim() {
                     "/exit" => return Ok(Value::Null),
-                    "/help" => return Ok(json!("/random /explore /wider /another /different /preferences /help /model /status /clear /exit")),
+                    "/help" => return Ok(json!("/drift [cue | cue] /imagine scene /near /far /jamendo query /random /explore /wider /another /different /preferences /help /model /status /clear /exit")),
                     "/model" => return Ok(json!(cfg.model)),
                     "/clear" => {
                         session = agent::Session::default();
@@ -211,6 +215,7 @@ async fn run(cli: Cli) -> Result<()> {
                     .call("get_player_status", json!({}), &mut session.recent, "")
                     .await;
             }
+            if let Some(result)=session.journey(&t,&line).await{return result;}
             if let Some(result)=session.shortcut(&t,&line).await{return result;}
 session.turn(&cfg, &t, &line, &skill, cfg.max_rounds).await
         }

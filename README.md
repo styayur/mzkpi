@@ -1,10 +1,27 @@
-# mzkPi · Discovery
+# mzkPi · Serendipity
 
 [简体中文](README.zh-CN.md) · [Downloads](https://github.com/styayur/mzkpi/releases) · [Verification](docs/VERIFICATION.md)
 
 Ask for a song in the terminal. mzkPi translates intent into constrained music tools. [mzk Alpha 4](https://github.com/styayur/mzk/releases/tag/v0.1.0-alpha.4) searches and controls detached mpv. One song per request. No server or GUI. Independent MIT project inspired by [Pi](https://pi.dev/)'s provider, session and tool design, with no affiliation or endorsement.
 
 Quote one exact title or give a short literal search. Ambiguous questions, alternatives and negatives can be rejected, including polite requests. Some unrecognized wording can still produce a wrong plan. Check uncertain requests with --dry-run. After interruption a shared Jamendo deadline may remain for up to 45 seconds from dispatch. A dropped stream may end when the buffer runs out. There is no automatic stream resume.
+
+## Follow a thread
+
+Try this in an interactive session with mzk Alpha 4. Use --dry-run to preview.
+
+```text
+/drift night
+/near
+/far
+/near
+/preferences
+/random
+```
+
+Start with a loose association (night, rain, quiet, tension, jazz or piano), or supply up to four literal alternatives with `/drift river | sea | 水`. One term gets the first chance at random. A recent repeat waits until all terms lack fresh matches. /near stays with the thread. /far opens the library, excluding the last known local artist when available. The next /near returns. An unqualified /drift takes an open draw one time in four with a thread, always without one. Matches are text in the catalog, never verified audio properties. JSON total counts the chosen term only.
+
+With a configured model try `/imagine a storm at sea | ocean`. Only the scene goes to the provider for a title keyword. The optional local word joins the draw. A bad call fails, and no hit means no play. /jamendo jazz sends your explicit query through mzk only with --online and credentials. No automatic crossover. /clear or /random forgets the thread. One-shot example: `mzkpi --dry-run -p "/drift night"`. See [design and experiments](docs/SERENDIPITY.md).
 
 ## First listen
 

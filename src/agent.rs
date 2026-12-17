@@ -5,7 +5,8 @@ use tools::Tools;
 #[derive(Default)]
 pub struct Session {
     pub recent: Vec<music::Row>,
-    filter: Option<String>,
+    pub(crate) filter: Option<String>,
+    pub(crate) cues: Vec<String>,
 }
 impl Session {
     pub async fn shortcut(&mut self, t: &impl Tools, input: &str) -> Option<Result<Value>> {
@@ -18,10 +19,11 @@ impl Session {
             }
             "/preferences" => {
                 return Some(Ok(
-                    json!({"filter":self.filter,"recent":self.recent.len(),"persistent":false}),
+                    json!({"filter":self.filter,"recent":self.recent.len(),"persistent":false,"cues":self.cues}),
                 ));
             }
             "/wider" | "扩大探索范围" | "/explore" | "帮我探索新的音乐" => {
+                self.cues.clear();
                 self.filter = None
             }
             "/another" | "再来一首类似的" | "/different" | "不要刚才那个艺术家" => {
@@ -201,6 +203,7 @@ impl Session {
                         name,
                         "discover_music" | "play_track" | "shuffle_music" | "jamendo_music"
                     ) {
+                        self.cues.clear();
                         self.filter = if matches!(name, "play_track" | "jamendo_music") {
                             None
                         } else {

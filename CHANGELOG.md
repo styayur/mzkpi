@@ -1,5 +1,10 @@
 # Changes
 
+## 0.3.0 — Serendipity
+
+- Explore literal associations, step away and come back. Optional scene suggestions use one constrained model call. Explicit /jamendo for online detours. No new dependencies or persistent history.
+- 新增本地联想、主题漫游、模型场景词和显式线上探索。纯随机入口及 mzk 协议不变。
+
 ## 0.2.3 — Discovery
 
 - Check quoted titles and simple search terms against the current turn. Reject more ambiguous or negative requests.

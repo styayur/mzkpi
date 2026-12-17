@@ -245,6 +245,15 @@ impl Mzk<'_> {
         self.machine.set(true);
         Ok(v.into())
     }
+    fn check_sensitive(&self, q: &str) -> Result<()> {
+        if [&self.cfg.key_env[..], "JAMENDO_CLIENT_ID", "OPENAI_API_KEY"]
+            .iter()
+            .any(|key| env::var(key).is_ok_and(|s| !s.is_empty() && q.contains(&s)))
+        {
+            return Err("sensitive tool input rejected");
+        }
+        Ok(())
+    }
     async fn select(
         &self,
         name: &str,
@@ -264,17 +273,7 @@ impl Mzk<'_> {
                 "direct"
             }
             "discover_music" => {
-                let window = &recent[recent.len().saturating_sub(self.policy.recent_window)..];
-                req["avoid"] = json!(window.iter().map(|r| &r.id).collect::<Vec<_>>());
-                if self.policy.artist_diversity {
-                    req["artists"] = json!(
-                        window
-                            .iter()
-                            .map(|r| &r.artist_id)
-                            .filter(|s| !s.is_empty())
-                            .collect::<Vec<_>>()
-                    );
-                }
+                self.diversify(&mut req, recent);
                 if mode != "any" {
                     let a = recent
                         .last()
@@ -307,6 +306,60 @@ impl Mzk<'_> {
             }
             other => other?,
         };
+        self.finish(v, name, resolved, strategy, recent).await
+    }
+    fn diversify(&self, req: &mut Value, recent: &[Row]) {
+        let window = &recent[recent.len().saturating_sub(self.policy.recent_window)..];
+        req["avoid"] = json!(window.iter().map(|r| &r.id).collect::<Vec<_>>());
+        if self.policy.artist_diversity {
+            req["artists"] = json!(
+                window
+                    .iter()
+                    .map(|r| &r.artist_id)
+                    .filter(|s| !s.is_empty())
+                    .collect::<Vec<_>>()
+            );
+        }
+    }
+    pub async fn drift(&self, terms: &[String], far: bool, recent: &mut Vec<Row>) -> Result<Value> {
+        for term in terms {
+            self.check_sensitive(term)?;
+        }
+        let mut fallback = None;
+        let mut selected = None;
+        for term in terms {
+            let mut req = json!({"op":"sample","query":term});
+            self.diversify(&mut req, recent);
+            if far && let Some(row) = recent.last().filter(|r| !r.artist_id.is_empty()) {
+                req["without"] = json!(row.artist_id);
+            }
+            match self.rpc(req).await {
+                Err(NO_MATCH) => continue,
+                Err(e) => return Err(e),
+                Ok(v) if v["relaxed"] == true => {
+                    fallback.get_or_insert((term, v));
+                }
+                Ok(v) => {
+                    selected = Some((term, v));
+                    break;
+                }
+            }
+        }
+        let (term, v) = selected.or(fallback).ok_or(NO_MATCH)?;
+        let mut out = self
+            .finish(v, "discover_music", term, "drift", recent)
+            .await?;
+        out["matched"] = json!(term);
+        Ok(out)
+    }
+    async fn finish(
+        &self,
+        v: Value,
+        name: &str,
+        resolved: &str,
+        strategy: &str,
+        recent: &mut Vec<Row>,
+    ) -> Result<Value> {
         let track = &v["track"];
         let field = |k: &str| {
             track[k]
@@ -439,12 +492,7 @@ impl Tools for Mzk<'_> {
             }
             None => "",
         };
-        if [&self.cfg.key_env[..], "JAMENDO_CLIENT_ID", "OPENAI_API_KEY"]
-            .iter()
-            .any(|key| env::var(key).is_ok_and(|s| !s.is_empty() && q.contains(&s)))
-        {
-            return Err("sensitive tool input rejected");
-        }
+        self.check_sensitive(q)?;
         if self.machine.get()
             && matches!(
                 name,
