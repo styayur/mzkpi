@@ -17,11 +17,19 @@ fn main() {
             println!(r#"{{"api":1,"ok":false,"error":"{err}"}}"#);
             std::process::exit(1)
         }
+        if req.contains(r#""query":"missing""#) {
+            println!(r#"{{"api":1,"ok":false,"error":"no_match"}}"#);
+            std::process::exit(1)
+        }
         let body = if req.contains("\"capabilities\"") {
             r#"{"version":"future","features":["sample","direct","search","conditional_play","weighted","player","jamendo_retry"]}"#.to_owned()
         } else if req.contains("\"play\"") {
             assert!(req.contains(&"a".repeat(64)));
-            std::fs::write("effect", "play").unwrap();
+            std::fs::File::create_new("effect").unwrap();
+            if env::var_os("UNCONFIRMED").is_some() {
+                println!(r#"{{"api":1,"ok":true,"result":{{"confirmed":false}}}}"#);
+                return;
+            }
             format!(r#"{{"confirmed":true,"track":{track}}}"#)
         } else {
             assert!(req.contains("\"sample\"") || req.contains("\"direct\""));
@@ -31,7 +39,7 @@ fn main() {
         return;
     }
     if args[0] == "player" {
-        println!("broken");
+        println!("{}", env::var("FIXTURE_STATE").unwrap_or("broken".into()));
         return;
     }
     if args[0] == "p" {

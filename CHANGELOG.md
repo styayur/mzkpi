@@ -1,3 +1,8 @@
+# 0.3.1 — Assurance
+
+Require complete current-turn arguments, reject ambiguous intents, add local commands and opt-in suggestion recovery. Explicit Jamendo playback replaces implicit keyword authorization.
+收紧当前轮授权，增加确定性命令和可选本地降级。
+
 # Changes
 
 ## 0.3.0 — Serendipity

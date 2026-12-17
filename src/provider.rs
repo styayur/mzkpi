@@ -12,6 +12,8 @@ pub struct Config {
     pub max_rounds: u8,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub granite_tools: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub imagine_fallback: bool,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -22,6 +24,7 @@ impl Default for Config {
             timeout_secs: 30,
             max_rounds: 5,
             granite_tools: false,
+            imagine_fallback: false,
         }
     }
 }

@@ -1,4 +1,6 @@
-# mzkPi · Serendipity
+# mzkPi · Assurance
+
+Use `/play Full Title`, `/search text`, `/pause`, `/resume`, `/stop`, `/status` or `/random` for model-free commands. Quote titles in natural language. A bare Jamendo mention grants no permission. Use `/jamendo query` with --online and your client ID. See [Assurance](docs/ASSURANCE.md).
 
 [简体中文](README.zh-CN.md) · [Downloads](https://github.com/styayur/mzkpi/releases) · [Verification](docs/VERIFICATION.md)
 
@@ -21,7 +23,7 @@ Try this in an interactive session with mzk Alpha 4. Use --dry-run to preview.
 
 Start with a loose association (night, rain, quiet, tension, jazz or piano), or supply up to four literal alternatives with `/drift river | sea | 水`. One term gets the first chance at random. A recent repeat waits until all terms lack fresh matches. /near stays with the thread. /far opens the library, excluding the last known local artist when available. The next /near returns. An unqualified /drift takes an open draw one time in four with a thread, always without one. Matches are text in the catalog, never verified audio properties. JSON total counts the chosen term only.
 
-With a configured model try `/imagine a storm at sea | ocean`. Only the scene goes to the provider for a title keyword. The optional local word joins the draw. A bad call fails, and no hit means no play. /jamendo jazz sends your explicit query through mzk only with --online and credentials. No automatic crossover. /clear or /random forgets the thread. One-shot example: `mzkpi --dry-run -p "/drift night"`. See [design and experiments](docs/SERENDIPITY.md).
+With a configured model try `/imagine a storm at sea | ocean`. Only the scene goes to the provider for a title keyword. The optional local word is tried after model suggestions. Set `"imagine_fallback":true` to allow it after malformed suggestions too. /jamendo jazz sends your explicit query through mzk only with --online and credentials. No automatic crossover. /clear or /random forgets the thread. One-shot example: `mzkpi --dry-run -p "/drift night"`. See [design and experiments](docs/SERENDIPITY.md).
 
 ## First listen
 

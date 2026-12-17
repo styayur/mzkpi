@@ -25,7 +25,7 @@ def check():
             "key_env": "",
         }))
         with subprocess.Popen(
-            [sys.argv[1], "--json", "-p", "listen"], stdout=subprocess.PIPE,
+            [sys.argv[1], "--json", "-p", "Play the song titled Moon"], stdout=subprocess.PIPE,
             env=dict(os.environ, MZKPI_MZK=sys.argv[2], MZKPI_CONFIG=str(cfg)),
         ) as child:
             try:

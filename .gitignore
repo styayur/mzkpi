@@ -4,3 +4,5 @@
 /mzkpi-*.tar.gz
 .env*
 /config.json
+
+__pycache__/

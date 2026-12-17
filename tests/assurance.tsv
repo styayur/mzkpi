@@ -1,0 +1,141 @@
+play_track	月	播放《月》
+play_track	山	请播放《山》
+play_track	Rain	Play "Rain"
+play_track	Sky	Please play “Sky”
+play_track	Blue Sky	Play the song titled Blue Sky
+play_track	夜	点播《夜》
+play_track	海	请帮我点播《海》
+play_track	花	我想听《花》
+play_track	Light	Put on "Light" for me.
+play_track	Moon	Play Moon
+play_track	東京	播放《東京》
+play_track	Été	Play “Été”
+play_track	봄	播放《봄》
+play_track	雨！	播放《雨！》
+play_track	Don’t Stop	Play “Don’t Stop”
+play_track	Jamendo	播放《Jamendo》
+play_track	暂停	播放《暂停》
+play_track	A/B	Play "A/B"
+play_track	星✨	请播放《星✨》
+play_track	風	再次播放《風》
+shuffle_music		随机播放
+shuffle_music		随机播放一首
+shuffle_music		随机来一首
+shuffle_music		回到完全随机
+shuffle_music		shuffle
+shuffle_music		play random music
+shuffle_music		/random
+shuffle_music	jazz	Shuffle jazz
+shuffle_music	rock	Shuffle some rock
+shuffle_music	钢琴曲	随机播放一首钢琴曲
+shuffle_music	蓝调	播放一些蓝调
+shuffle_music	民谣	来点民谣
+shuffle_music	月	放点月
+shuffle_music	piano	Shuffle local tracks matching piano
+discover_music	jazz	Explore jazz
+discover_music	folk	Explore local folk
+discover_music	钢琴	探索本地钢琴
+discover_music	雨	探索一些雨
+pause_music		暂停
+pause_music		请暂停播放
+pause_music		暂停一下
+pause_music		Pause
+pause_music		Please pause playback
+pause_music		Pause music!
+stop_music		停止
+stop_music		停止音乐
+stop_music		请停止播放
+stop_music		Stop
+stop_music		Please stop the player
+stop_music		Stop playback.
+resume_music		继续
+resume_music		请恢复播放
+resume_music		继续音乐
+resume_music		Resume
+resume_music		Resume playback
+resume_music		Please resume the music
+get_player_status		播放状态
+get_player_status		现在在播什么？
+get_player_status		正在播放什么
+get_player_status		暂停了吗？
+get_player_status		状态
+get_player_status		What is playing now?
+get_player_status		What's playing?
+get_player_status		Is it paused?
+get_player_status		Is it playing?
+get_player_status		What is the current playback status?
+search_music	月	搜索月
+search_music	海	查找海
+search_music	Blue Sky	Search for Blue Sky
+search_music	Folk	Search Folk
+search_music	雨	搜索《雨》
+jamendo_music	jazz	Play on Jamendo jazz
+jamendo_music	folk	Play online folk
+jamendo_music	摇滚	在线播放摇滚
+jamendo_music	Blue Sky	Play on Jamendo "Blue Sky"
+reject		不要播放《月》
+reject		别给我放歌
+reject		先别播
+reject		请勿播放
+reject		不要随机播放
+reject		停止播放吗？
+reject		别暂停
+reject		暂时不听
+reject		我不想听《花》
+reject		以后再播放《夜》
+reject		请不要联网
+reject		不要在 Jamendo 播放
+reject		播放《山》还是《月》
+reject		播放《花》和《月》
+reject		播放《雨》，然后暂停
+reject		暂停再恢复
+reject		播放《花》吗
+reject		播放《雨》？
+reject		你会播放《山》吗
+reject		《月》是谁唱的
+reject		《雨》先放一放
+reject		有没有《花》
+reject		播放《山
+reject		播放《》
+reject		播放《月》明天再说
+reject		随风听 不要播放
+reject		Jamendo 有什么歌
+reject		Jamendo piano
+reject		联网查找月
+reject		能联网吗
+reject		在线搜索雨
+reject		不要播放只搜索
+reject		月
+reject		听说你会唱歌吗
+reject		Do not play Moon
+reject		Don't play Moon
+reject		Never resume
+reject		Not now
+reject		No music please
+reject		Don't stop
+reject		Stop or pause
+reject		Play Rain or Sun
+reject		Play “Moon” tomorrow
+reject		Play “Moon” and pause
+reject		Play Moon then stop
+reject		Play Rain?
+reject		Can you play Moon?
+reject		Who wrote Rain
+reject		Which album includes Moon?
+reject		Is “Moon” in my library?
+reject		Tell me about Jamendo
+reject		Search online for Rain
+reject		Play online Rain or Moon
+reject		Play online Rain later
+reject		Shuffle jazz but no vocals
+reject		Play "A" "B"
+reject		play "Rain
+reject		maybe play rain
+reject		listen
+reject		hello
+stale	月	播放《月光》
+stale	Moon	Play "Blue Moon"
+stale	Moon	Shuffle Moon Lake
+stale	Moon	Explore Moon Lake
+stale	Moon	Search for Moon Lake
+stale	Moon	Play on Jamendo "Moon Lake"
