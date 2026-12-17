@@ -4,6 +4,14 @@ Prefer mzk Alpha 4. Alpha 3 retains the full local API without network recovery.
 
 推荐 Alpha 4。Alpha 3 可继续使用完整本地接口，缺少弱网恢复。兼容程序必须通过能力检查。模型无法传入播放 ID，发现和点播均在本机完成。曲目引用基于路径、大小与修改时间，不能检测同时间同大小的替换。
 
+## 0.2.2
+
+The optional granite_tools boolean is valid only on loopback. For a scoped request the client sends one function definition and names it with tool_choice. Standard tool_calls are still supported. A server that places its call array in message.content must return exactly one JSON object inside an array with name and arguments. Only the specified query or empty control arguments are accepted. No Markdown, prose, array batches, arbitrary tools or automatic fallback from default mode. Unclassified requests use the default protocol. Some templates or gateway versions may not work.
+
+The state directory is %LOCALAPPDATA%/mzkpi on Windows, $XDG_STATE_HOME/mzkpi on Unix or $HOME/.local/state/mzkpi by default. The empty jamendo.lock file carries an OS lock for the pending mzk p subprocess. Process exit releases it. jamendo.until contains only a wall-clock expiry in Unix milliseconds. Profiles share the hold across credentials. Expired, malformed and implausibly distant values are ignored on the next attempt. A concurrent request fails immediately. There is no queue. Ordinary library operations, doctor and dry-run do not create the files. An inaccessible directory or unsupported locking can limit protection to the process. Avoid network filesystems with unreliable locks.
+
+Windows 使用 LOCALAPPDATA 下的 mzkpi 目录，Unix 使用 XDG_STATE_HOME 或默认的 ~/.local/state 下的 mzkpi 目录。jamendo.lock 由系统释放锁，jamendo.until 只记录毫秒时间戳。切换凭据或 /clear 不会绕过同一目录的冷却。冷却结束后由用户重新请求，不会后台重放。
+
 ## 0.2.1
 
 Session cooldown is process-local and does not replace the provider's limits. A failed connection, timeout, interrupted metadata or HTTP 408/502/503/504 starts a five-second hold. HTTP 429 and provider code 6 start a sixty-second hold. Only new online playback is gated. No new retries or media caches. The optional recovery flag still belongs to mzk. The terminal may display a model or player error if a service stays unavailable.

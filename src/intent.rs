@@ -5,6 +5,9 @@ use crate::*;
 pub enum Scope {
     Blocked,
     Status,
+    Pause,
+    Resume,
+    Stop,
     Search,
     Named,
     Guided,
@@ -16,28 +19,77 @@ pub enum Scope {
 impl Scope {
     pub fn for_request(input: &str) -> Self {
         let lower = input.to_lowercase();
-        let text = lower.trim();
+        // A keyword inside a quoted song title is not an action or online consent.
+        let masked;
+        let text = if let Some((before, after)) = [('《', '》'), ('“', '”'), ('"', '"')]
+            .iter()
+            .find_map(|&(open, close)| {
+                let (before, rest) = lower.split_once(open)?;
+                let (_, after) = rest.split_once(close)?;
+                Some((before, after))
+            }) {
+            masked = format!("{before}《》{after}");
+            masked.trim()
+        } else {
+            lower.trim()
+        };
+        let command = text
+            .trim_end_matches(['.', '。', '!', '！'])
+            .trim_start_matches("please ")
+            .trim_start_matches('请');
+        let controls = |verb: &str| {
+            command.strip_prefix(verb).is_some_and(|rest| {
+                matches!(
+                    rest,
+                    "" | "一下"
+                        | "音乐"
+                        | "播放"
+                        | " music"
+                        | " playback"
+                        | " the music"
+                        | " the player"
+                )
+            })
+        };
         let has = |terms: &[&str]| terms.iter().any(|term| text.contains(term));
         let word = |term: &str| {
             text.split(|c: char| !c.is_alphanumeric())
                 .any(|w| w == term)
         };
         if has(&[
-            "不要播放",
+            "不要",
+            "别再",
+            "不准",
+            "别暂停",
+            "别停止",
+            "别继续",
+            "别联网",
             "不想听",
             "别放",
-            "不要放",
             "别播",
-            "不要联网",
-            "不要在线",
-            "don't play",
-            "do not play",
             "not online",
             "no jamendo",
+            "don't ",
+            "don’t ",
+            "do not ",
+            "without vocals",
+            "no vocals",
+            "no playback",
+            "never play",
         ]) {
             Self::Blocked
         } else if has(&[
             "播放吗",
+            "正在听啥",
+            "播放了吗",
+            "正在播放的",
+            "现在放的",
+            "还在播",
+            "在放吗",
+            "暂停了吗",
+            "is it paused",
+            "is playback",
+            "are you playing",
             "在播吗",
             "是什么歌",
             "什么歌曲",
@@ -70,6 +122,12 @@ impl Scope {
             Self::Status
         } else if has(&["搜索", "查找", "几首", "多少首", "how many"]) || word("search") {
             Self::Search
+        } else if controls("暂停") || controls("pause") {
+            Self::Pause
+        } else if controls("恢复") || controls("继续") || controls("resume") {
+            Self::Resume
+        } else if controls("停止") || controls("stop") {
+            Self::Stop
         } else if word("online") || has(&["jamendo", "在线", "联网"]) {
             Self::Online
         } else if has(&["《", "歌名", "曲名"]) || word("titled") || word("named") {
@@ -88,6 +146,9 @@ impl Scope {
         Some(match self {
             Self::Blocked | Self::Local => return None,
             Self::Status => "get_player_status",
+            Self::Pause => "pause_music",
+            Self::Resume => "resume_music",
+            Self::Stop => "stop_music",
             Self::Search => "search_music",
             Self::Named => "play_track",
             Self::Guided => "shuffle_music",
@@ -127,6 +188,9 @@ impl Scope {
             } else {
                 "tool does not match current request"
             });
+        }
+        if matches!(name, "pause_music" | "stop_music" | "resume_music") && self == Self::Local {
+            return Err("unexpected tool for current request");
         }
         if name == "play_track" {
             let q = args["query"].as_str().unwrap_or("").trim().to_lowercase();
@@ -212,4 +276,47 @@ pub fn literal(scope: Scope, input: &str) -> Option<&str> {
         return None;
     }
     Some(q)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn control_words_in_titles_and_negative_phrases_do_not_grant_control() {
+        for text in [
+            "播放《Online》",
+            "Play \"Stop\"",
+            "Play “Don't Stop”",
+            "播放《暂停》",
+        ] {
+            assert!(Scope::for_request(text) == Scope::Named, "{text}");
+        }
+        for text in ["don't play 月", "不要再放月", "do not stop", "别暂停"] {
+            assert!(Scope::for_request(text) == Scope::Blocked);
+        }
+        assert!(Scope::for_request("Please pause playback") == Scope::Pause);
+        assert!(Scope::for_request("请继续播放") == Scope::Resume);
+        assert!(Scope::for_request("stop") == Scope::Stop);
+        assert!(
+            Scope::Stop
+                .validate("stop", "play_track", &json!({"query":"stop"}))
+                .is_err()
+        );
+        assert!(
+            Scope::Local
+                .validate("hello", "stop_music", &json!({}))
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn filters_are_slices_of_the_request() {
+        assert_eq!(
+            literal(Scope::Explore, "Explore local Folk with artist diversity."),
+            Some("Folk")
+        );
+        assert_eq!(literal(Scope::Guided, "随机播放一首钢琴曲"), Some("钢琴曲"));
+        assert_eq!(literal(Scope::Guided, "来点摇滚，再来点民谣"), None);
+        assert_eq!(literal(Scope::Named, "来点摇滚"), None);
+    }
 }

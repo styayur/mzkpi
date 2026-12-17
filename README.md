@@ -27,9 +27,19 @@ mzkpi
 
 Interactive commands are /random, /help, /model, /status, /clear and /exit. Each model turn receives only the current request and strategy. Use /another or /different to reuse the local filter. Repeat the full title for a new direct request. Status and search intents are read-only when recognized. For recognized status questions, a missing or unrelated call can fall back to a local status read, marked local_status_fallback in JSON. Use /status for deterministic status. Ctrl+C cancels pending work. JSON emits one object per result with ok and result or error. Exit 0 success, 1 operation, 2 parse error, 130 interruption. Dry runs may contact the model and read the library. They never verify playback.
 
+## Local Granite compatibility
+
+For a trusted local llama.cpp endpoint serving Granite 3.3 Instruct, add `"granite_tools": true` to the JSON configuration. Use your server's actual model alias. A minimal loopback example follows.
+
+```json
+{"base_url":"http://127.0.0.1:18741/v1","model":"local","key_env":"","granite_tools":true}
+```
+
+This opt-in mode can accept one complete JSON call array for a named tool on a recognized request. It refuses surrounding prose and extra fields. Standard Chat Completions remains the default. Start with --dry-run. Use explicit actions and quote titles, such as 播放《月》. For simple literal filters and status questions the program normalizes wording before inference. It checks playback terms against your original request. Benchmarks include this program-assisted routing.
+
 ## Online recovery
 
-With --online, a registered JAMENDO_CLIENT_ID and mzk Alpha 4, the lookup may retry a transient metadata failure once before playback. Rate limits and provider rejections stop the operation. On an unconfirmed stream, check mzk player status before trying again. There is no automatic replay. In the same interactive session, transient failures suppress new Jamendo commands for five seconds and rate limits for one minute. Local playback remains available. Explicitly mention Jamendo or online playback in each request. mzkpi doctor reports jamendo_recovery_supported separately from authorization.
+With --online, a registered JAMENDO_CLIENT_ID and mzk Alpha 4, the lookup may retry a transient metadata failure once before playback. Rate limits and provider rejections stop the operation. On an unconfirmed stream, check mzk player status before trying again. There is no automatic replay. Processes sharing a writable user state directory coordinate one pending Jamendo playback request at a time. A transient failure holds new requests for five seconds and rate limits for one minute. A process without usable shared state retains session cooldown. See [storage and recovery](docs/MZK_COMPATIBILITY.md). Local playback remains available. Explicitly mention Jamendo or online playback in each request. mzkpi doctor reports jamendo_recovery_supported separately from authorization.
 
 ## Selection
 

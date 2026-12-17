@@ -1,3 +1,9 @@
+# Discovery 0.2.2
+
+The opt-in provider harness in tests/live_model.py accepts --live, --live-session or --live-long followed by absolute paths to mzkPi and mzk. The long run uses one terminal for 16 bilingual requests including title changes, status, search counts, literal shuffle and exploration. It checks returned terms and candidate counts, flags unexpected direct plans and excludes local status fallback. It uses empty labeled files and never proves audible sound. Provider calls may cost money. Granite results include explicit function selection and strict array adaptation. See release notes for live results.
+
+Separate CI tests simulate rate limits across processes, check exclusive locks and expiry, isolate profiles, and reject malformed, duplicate, unscoped and unsolicited Granite calls. Real service and audio checks run separately.
+
 # Discovery 0.2.1
 
 Run python tests/live_model.py --live-session PATH_TO_MZKPI PATH_TO_MZK with an explicitly configured tool-capable provider. It uses one isolated terminal for a named title, two different filters and a status question. Compare with --live for seven independent prompts. Each may incur provider costs. Local status fallback is excluded from provider hits. Both use synthetic labels and dry runs. See release notes for actual observations. CI separately injects stale structured calls and simulates network errors and cooldown expiry.

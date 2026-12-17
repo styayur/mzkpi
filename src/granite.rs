@@ -10,15 +10,22 @@ struct Call {
     arguments: Arguments,
 }
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Arguments {
-    #[serde(default)]
-    query: Option<String>,
+#[serde(untagged, deny_unknown_fields)]
+enum Arguments {
+    Query { query: String },
+    Empty {},
+}
+
+fn empty(name: &str) -> bool {
+    matches!(
+        name,
+        "get_player_status" | "pause_music" | "resume_music" | "stop_music"
+    )
 }
 
 pub fn prepare(name: &str, schema: &mut Value, system: &mut String) {
     let mut params = json!({"type":"object","properties":{},"required":[]});
-    if name != "get_player_status" {
+    if !empty(name) {
         params["properties"] = json!({"query":{"type":"string"}});
         params["required"] = json!(["query"]);
     }
@@ -41,11 +48,12 @@ pub fn decode(msg: &Value, expected: &str) -> Result<Value> {
     if call.name != expected {
         return Err("unexpected Granite tool");
     }
-    let args = match (expected, call.arguments.query) {
-        ("get_player_status", None) => json!({}),
-        ("get_player_status", Some(_)) | (_, None) => return Err("invalid Granite arguments"),
-        (_, Some(query)) if !query.trim().is_empty() => json!({"query":query}),
-        _ => return Err("empty Granite query"),
+    let args = match call.arguments {
+        Arguments::Empty {} if empty(expected) => json!({}),
+        Arguments::Query { query } if !empty(expected) && !query.trim().is_empty() => {
+            json!({"query":query})
+        }
+        _ => return Err("invalid Granite arguments"),
     };
     Ok(json!({"role":"assistant","tool_calls":[{"function":{"name":expected,"arguments":args}}]}))
 }

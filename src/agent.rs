@@ -67,6 +67,19 @@ impl Session {
         scope.prepare(&mut schema, &mut system)?;
         let filter = intent::literal(scope, input);
         let request = match (scope, filter) {
+            // The only available state is playing, paused or stopped.
+            (intent::Scope::Status, _) => "What is the current playback status?".to_owned(),
+            (intent::Scope::Named, _)
+                if let Some((verb, title)) = input.trim().split_once('《')
+                    && matches!(
+                        verb.trim(),
+                        "播放" | "请播放" | "请点播" | "点播" | "帮我点播" | "我想听"
+                    )
+                    && let Some(q) = title.strip_suffix('》')
+                    && !q.contains(['《', '》']) =>
+            {
+                format!("Play the local song titled {q}")
+            }
             (intent::Scope::Guided, Some(q)) => format!("Shuffle local music matching {q}"),
             (intent::Scope::Explore, Some(q)) => {
                 for tool in schema.as_array_mut().ok_or("invalid tool schema")? {
@@ -223,8 +236,11 @@ mod tests {
             assert_eq!(
                 input,
                 json!({"strategy":"","previous":[],"last_filter":null,"request":match self.0{
+                    "播放《月》"=>"Play the local song titled 月",
+                    "播放《月光》"=>"Play the local song titled 月光",
                     "随机播放一首钢琴曲"=>"Shuffle local music matching 钢琴曲",
                     "播放一些爵士乐"=>"Shuffle local music matching 爵士乐",
+                    "月还在播放吗？"|"月是什么歌"=>"What is the current playback status?",
                     value=>value
                 }})
             );

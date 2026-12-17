@@ -1,5 +1,12 @@
 # Changes
 
+## 0.2.2 — Discovery
+
+- Normalize simple bilingual requests and require a literal filter for constrained exploration. Keep status, search and explicit controls separate.
+- Support opt-in Granite JSON call arrays on loopback and add a 16-turn live model test.
+- Coordinate concurrent Jamendo playback and share transient and rate-limit cooldowns across CLI processes without storing credentials.
+- 优化中英文意图识别，新增本机 Granite 兼容模式、16 轮实测与跨进程弱网冷却。
+
 ## 0.2.1 — Discovery
 
 - Isolate model turns, check literal playback terms, reject out-of-scope calls and finish recognized read requests without another model round.
