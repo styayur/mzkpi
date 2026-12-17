@@ -227,6 +227,7 @@ impl agent::Session {
                 }
                 Err(e) => return Err(e),
             };
+            primary = words.len();
             let labels = if protocol_fallback {
                 None
             } else {
@@ -240,12 +241,11 @@ impl agent::Session {
                 repaired = Some(cue.clone());
                 words.push(cue);
             }
-            primary = words.len();
             if let Some(a) = anchor
                 && !words.iter().any(|w| w.eq_ignore_ascii_case(a))
             {
                 words.truncate(3);
-                primary = words.len();
+                primary = primary.min(words.len());
                 words.push(a.to_owned());
             }
             if !protocol_fallback {
@@ -289,7 +289,8 @@ impl agent::Session {
         } else {
             cues.clone()
         };
-        // Keep the authorized local cue behind all model candidates.
+        // A repair may overlap a true mzk hit even if the visible label did
+        // not match (e.g. filename or normalized Unicode). Prefer original hits.
         let n = order.len().min(primary);
         order[..n].shuffle(&mut rand::rng());
         let away = far || (wander && !cues.is_empty());

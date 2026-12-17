@@ -299,6 +299,12 @@ mod tests {
         println!("duplicate large group and singleton {hits:?}");
         assert!((9600..10400).contains(&hits[5]));
         assert!(hits[1..5].iter().all(|n| (2250..2750).contains(n)));
+        let overlap = [group(&[1, 2]), group(&[2])];
+        for _ in 0..100 {
+            let (v, i) = draw(&overlap, &[], Exploration::default(), 1, &mut rng).unwrap();
+            assert_eq!(i, 0);
+            assert_eq!(v["total"], 2);
+        }
         let pages = [group(&[1]), group(&[2])];
         for _ in 0..100 {
             assert_eq!(
