@@ -6,6 +6,7 @@ mod intent;
 mod music;
 mod provider;
 mod tools;
+mod trail;
 use clap::{Parser, Subcommand};
 use provider::Config;
 use serde_json::{Value, json};
@@ -101,6 +102,22 @@ fn emit(v: Value, json_mode: bool) {
         if let Some(reason) = v["route"].as_str() {
             println!("  {reason}  ·  /near   /drift   /far");
         }
+    } else if let Some(nodes) = v["trail"].as_array() {
+        println!("distance {} · /drift", v["distance"]);
+        for (i, node) in nodes.iter().enumerate() {
+            let mark = if v["current"] == i + 1 { "›" } else { " " };
+            let terms = node
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join(" · ");
+            println!("{mark} {}  {terms}", i + 1);
+        }
+        if v["current"].is_null() {
+            println!("open library")
+        }
     } else if let Some(s) = v.as_str() {
         println!("{s}")
     } else {
@@ -191,7 +208,7 @@ async fn run(cli: Cli) -> Result<()> {
             if interactive {
                 match line.trim() {
                     "/exit" => return Ok(Value::Null),
-                    "/help" => return Ok(json!("/drift [cue | cue] /imagine scene /near /far /jamendo query /random /explore /wider /another /different /play title /search term /pause /resume /stop /preferences /help /model /status /clear /exit")),
+                    "/help" => return Ok(json!("/drift [cue | cue] /distance 0..1 /trail [number|clear] /leave /back /associate scene /imagine scene /near /far /jamendo query /random /explore /wider /another /different /play title /search term /pause /resume /stop /preferences /help /model /status /clear /exit")),
                     "/model" => return Ok(json!(cfg.model)),
                     "/clear" => {
                         session = agent::Session::default();

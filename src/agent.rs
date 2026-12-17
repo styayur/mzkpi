@@ -4,6 +4,7 @@ use tools::Tools;
 
 #[derive(Default)]
 pub struct Session {
+    pub(crate) trail: trail::Trail,
     pub recent: Vec<music::Row>,
     pub(crate) filter: Option<String>,
     pub(crate) cues: Vec<String>,
@@ -48,6 +49,7 @@ impl Session {
             }
             "/wider" | "扩大探索范围" | "/explore" | "帮我探索新的音乐" => {
                 self.cues.clear();
+                self.trail.remember(&[]);
                 self.filter = None
             }
             "/another" | "再来一首类似的" | "/different" | "不要刚才那个艺术家" => {
@@ -71,6 +73,7 @@ impl Session {
         let result = t.call(tool, args, &mut self.recent, input).await;
         if tool == "play_track" && result.is_ok() {
             self.cues.clear();
+            self.trail.remember(&[]);
             self.filter = None;
         }
         Some(result)
@@ -211,6 +214,7 @@ impl Session {
                         "discover_music" | "play_track" | "shuffle_music" | "jamendo_music"
                     ) {
                         self.cues.clear();
+                        self.trail.remember(&[]);
                         self.filter = if matches!(name, "play_track" | "jamendo_music") {
                             None
                         } else {

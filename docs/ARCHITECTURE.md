@@ -1,3 +1,7 @@
+# Wanderlust
+
+Session owns the trail, current cues and recent confirmed rows. trail.rs ranks complete local results, drift.rs chooses a direction and tools.rs alone dispatches machine-v1. No provider receives trail data. See [sampling and limits](WANDERLUST.md).
+
 # Assurance
 
 Parse a complete frame before exposing scoped tools. Validate the proposed operation and entire literal again. A direct request permits an identical search first. Artist follow-ups require shortcuts. The adapter alone may dispatch playback. See [Assurance](ASSURANCE.md). Earlier sections below document historical behavior.

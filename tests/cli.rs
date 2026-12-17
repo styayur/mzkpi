@@ -614,3 +614,21 @@ fn imagination_fallback_is_explicit_and_never_replays() {
     assert_eq!(v["error"], "track confirmation failed, check player");
     assert!(d.path().join("effect").exists());
 }
+
+#[test]
+fn trail_edits_do_not_start_playback_and_empty_near_fails() {
+    for (command, code) in [
+        ("/distance 0.7", 0),
+        ("/distance NaN", 1),
+        ("/trail", 0),
+        ("/back", 1),
+        ("/leave", 0),
+        ("/near", 1),
+        ("/trail clear", 0),
+        ("/associate", 1),
+    ] {
+        let (d, mut c) = fixture();
+        run(c.env("VERSION_TEST", "future").args(["-p", command]), code);
+        assert!(!d.path().join("effect").exists());
+    }
+}

@@ -1,3 +1,8 @@
+# 0.4.0 — Wanderlust
+
+Set detour probability, revisit session directions and explore local words. Deduplicate complete cue groups. Keep independent native shuffle.
+增加漫游距离、路径回访、本地联想和有界候选集去重，保留独立随机。
+
 # 0.3.1 — Assurance
 
 Require complete current-turn arguments, reject ambiguous intents, add local commands and opt-in suggestion recovery. Explicit Jamendo playback replaces implicit keyword authorization.

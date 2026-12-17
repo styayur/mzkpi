@@ -1,3 +1,7 @@
+# Wanderlust 0.4.0
+
+Same mzk Alpha 4, credentials and configuration. Requires machine-v1 search with rows for multi-cue draws, detours and vocabulary. Uses at most 256 rows per search and conditional play. Older Alpha 2 does not support journeys. The JSON sampler is unique, reservoir or detour. union counts distinct candidates before recency. total covers one winning group or the eligible detour tier. No persistent migration.
+
 # Assurance 0.3.1
 
 No mzk protocol change. New optional boolean imagine_fallback defaults to false. Unclassified prose and bare provider mentions lose playback authority. Use /jamendo with explicit credentials and --online. Local controls bypass inference.

@@ -1,6 +1,6 @@
 use crate::*;
 use provider::ModelProvider;
-use rand::{Rng, seq::SliceRandom};
+use rand::seq::SliceRandom;
 
 fn parse(s: &str) -> Result<Vec<String>> {
     let mut terms = Vec::new();
@@ -30,6 +30,90 @@ fn expand(s: &str) -> Result<Vec<String>> {
         _ => s,
     };
     parse(words)
+}
+
+// Associations are hypotheses. Only machine-v1 can establish a hit.
+// Keep these local even when the scene itself goes to a provider.
+fn related(scene: &str) -> Vec<String> {
+    let lower = scene.to_lowercase();
+    let tokens = lower
+        .split(|c: char| !c.is_alphanumeric())
+        .collect::<Vec<_>>();
+    let mut words = vec![];
+    for (keys, candidates) in [
+        ("海|ocean|sea|coast|waves|wave|tide", "sea|ocean|waves|海"),
+        ("暴雨|storm|rain|雨", "storm|rain|雨"),
+        ("夜|night|moon|月", "night|moon|月"),
+        ("晨|黎明|dawn|sunrise|morning", "dawn|sunrise|晨"),
+        ("山|mountains|mountain", "mountain|山"),
+        ("冬|寒|winter", "winter|snow|冬"),
+        ("战|战争|war|battle", "war|battle|战"),
+        ("影|shadow|shadows", "shadow|影"),
+        ("爱|love", "love|爱"),
+        ("梦|dream|dreams", "dream|梦"),
+        ("静|quiet|calm", "quiet|calm|静"),
+    ] {
+        if keys.split('|').any(|k| {
+            if k.is_ascii() {
+                tokens.contains(&k)
+            } else {
+                lower.contains(k)
+            }
+        }) {
+            words.extend(candidates.split('|').map(String::from));
+        }
+    }
+    words
+}
+
+// Only words derived from the current scene are eligible. Never invent an
+// unrelated query just because it is frequent in the local collection.
+fn grounded(scene: &str, labels: Option<&[String]>) -> Vec<String> {
+    let mut terms = related(scene);
+    if let Some(labels) = labels {
+        let lower = scene.to_lowercase();
+        for word in lower.split(|c: char| !c.is_alphanumeric()).take(32) {
+            if (4..=64).contains(&word.chars().count())
+                && !matches!(
+                    word,
+                    "with" | "from" | "into" | "that" | "this" | "like" | "some" | "music"
+                )
+            {
+                terms.push(word.into())
+            }
+        }
+        let count = |q: &String| labels.iter().filter(|l| l.contains(q)).count();
+        terms.retain(|q| count(q) > 0);
+        terms.sort_by_cached_key(count);
+        let mut seen = std::collections::HashSet::new();
+        terms.retain(|q| seen.insert(q.clone()));
+    }
+    terms
+}
+
+fn repair(words: &[String], labels: &[String]) -> Option<String> {
+    if words
+        .iter()
+        .any(|w| labels.iter().any(|l| l.contains(&w.to_lowercase())))
+    {
+        return None;
+    }
+    for word in words {
+        let lower = word.to_lowercase();
+        if let Some(stem) = lower.strip_suffix('s')
+            && stem.len() >= 4
+            && stem.bytes().all(|b| b.is_ascii_alphabetic())
+            && labels
+                .iter()
+                .any(|l| l.split(|c: char| !c.is_alphanumeric()).any(|w| w == stem))
+        {
+            return Some(stem.into());
+        }
+        if let Some(cue) = grounded(word, Some(labels)).into_iter().next() {
+            return Some(cue);
+        }
+    }
+    None
 }
 
 #[derive(serde::Deserialize)]
@@ -78,9 +162,20 @@ impl agent::Session {
         let line = line.trim();
         let (cmd, arg) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
         let arg = arg.trim();
+        if matches!(cmd, "/trail" | "/leave" | "/back" | "/distance") {
+            return Some(self.trail.edit(cmd, arg, &mut self.cues, &mut self.filter));
+        }
         if !matches!(
             cmd,
-            "/drift" | "/near" | "/far" | "/imagine" | "/jamendo" | "沿着听" | "走远点" | "随风听"
+            "/associate"
+                | "/drift"
+                | "/near"
+                | "/far"
+                | "/imagine"
+                | "/jamendo"
+                | "沿着听"
+                | "走远点"
+                | "随风听"
         ) {
             return None;
         }
@@ -103,7 +198,8 @@ impl agent::Session {
         if (far || near || cmd == "随风听") && !arg.is_empty() {
             return Err("use /drift with a new cue");
         }
-        let mut anchor_only = None;
+        let mut repaired = None;
+        let mut primary = usize::MAX;
         let mut protocol_fallback = false;
         let cues = if cmd == "/imagine" {
             let (scene, anchor) = arg
@@ -131,13 +227,48 @@ impl agent::Session {
                 }
                 Err(e) => return Err(e),
             };
+            primary = words.len();
+            let labels = if protocol_fallback {
+                None
+            } else {
+                t.vocabulary().await?
+            };
+            if let Some(catalog) = &labels
+                && let Some(cue) = repair(&words, catalog)
+                && words.len() < if anchor.is_some() { 3 } else { 4 }
+                && !anchor.is_some_and(|a| a.eq_ignore_ascii_case(&cue))
+            {
+                repaired = Some(cue.clone());
+                words.push(cue);
+            }
             if let Some(a) = anchor
                 && !words.iter().any(|w| w.eq_ignore_ascii_case(a))
             {
                 words.truncate(3);
-                anchor_only = Some(a);
+                primary = primary.min(words.len());
                 words.push(a.to_owned());
             }
+            if !protocol_fallback {
+                for cue in grounded(scene, labels.as_deref()) {
+                    if words.len() == 4 {
+                        break;
+                    }
+                    if !words.iter().any(|w| w.eq_ignore_ascii_case(&cue)) {
+                        words.push(cue)
+                    }
+                }
+            }
+            words
+        } else if cmd == "/associate" {
+            if arg.is_empty() || arg.len() > 1024 || arg.contains(char::is_control) {
+                return Err("supply a short scene");
+            }
+            let labels = t.vocabulary().await?;
+            let mut words = grounded(arg, labels.as_deref());
+            if words.is_empty() {
+                words = parse(arg)?
+            }
+            words.truncate(4);
             words
         } else if !arg.is_empty() {
             expand(arg)?
@@ -150,18 +281,23 @@ impl agent::Session {
             return Err("start with /drift and a cue");
         }
         // A new cue always starts on topic. Only an open continuation can wander.
-        let wander =
-            far || cues.is_empty() || (!near && arg.is_empty() && rand::rng().random_ratio(1, 4));
+        let wander = far
+            || cues.is_empty()
+            || (!near && arg.is_empty() && self.trail.detour(&mut rand::rng()));
         let mut order = if wander {
             vec![String::new()]
         } else {
             cues.clone()
         };
-        // Keep the authorized local cue behind all model candidates.
-        let n = order.len() - usize::from(anchor_only.is_some());
+        // A repair may overlap a true mzk hit even if the visible label did
+        // not match (e.g. filename or normalized Unicode). Prefer original hits.
+        let n = order.len().min(primary);
         order[..n].shuffle(&mut rand::rng());
-        let excluded = far && self.recent.last().is_some_and(|r| !r.artist_id.is_empty());
-        let mut out = t.drift(&order, far, &mut self.recent).await?;
+        let away = far || (wander && !cues.is_empty());
+        let excluded = away && self.recent.last().is_some_and(|r| !r.artist_id.is_empty());
+        let mut out = t
+            .drift(&order, away.then_some(cues.as_slice()), n, &mut self.recent)
+            .await?;
         let term = out["matched"].as_str().unwrap_or_default().to_owned();
         out["route"] = json!(if excluded {
             "open library, different artist".into()
@@ -170,9 +306,17 @@ impl agent::Session {
         } else {
             format!("literal match “{term}”")
         });
+        if let Some(basis) = out["basis"].as_str() {
+            out["route"] = json!(format!(
+                "{} · {basis}",
+                out["route"].as_str().unwrap_or_default()
+            ));
+        }
         let source = if protocol_fallback {
             "local_protocol_fallback"
-        } else if anchor_only == Some(term.as_str()) {
+        } else if repaired.as_ref() == Some(&term) {
+            "ai_related"
+        } else if !order[..n].contains(&term) && cmd == "/imagine" {
             "local_after_ai"
         } else if cmd == "/imagine" {
             "ai"
@@ -186,8 +330,28 @@ impl agent::Session {
             out["route"] = json!(format!("{source} · literal match “{term}”"));
         }
         out["cues"] = json!(cues);
+        out["distance"] = json!(self.trail.distance());
+        out["detour"] = json!(wander && !cues.is_empty());
+        self.trail.remember(&cues);
         self.cues = cues;
         self.filter = (!term.is_empty()).then_some(term);
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn catalog_filters_expansion_and_preserves_exact_hits() {
+        let labels = vec!["misty mountain".to_string(), "waves 海".into()];
+        assert_eq!(
+            repair(&["mountains".into()], &labels).as_deref(),
+            Some("mountain")
+        );
+        assert_eq!(repair(&["coast".into()], &labels).as_deref(), Some("waves"));
+        assert_eq!(repair(&["coast".into(), "mist".into()], &labels), None);
+        assert_eq!(repair(&["violin".into()], &labels), None);
+        assert_eq!(grounded("misty castle", Some(&labels)), ["misty"]);
     }
 }

@@ -1,3 +1,7 @@
+# Wanderlust
+
+Run cargo test --workspace -- --nocapture for seeded distribution tests and CLI checks. The public workflow also drives 15 session commands against released Alpha 4 using tests/joint.py. [Experiment protocol](WANDERLUST.md) and [release report](https://github.com/styayur/mzkpi/releases/tag/v0.4.0) separate model, timing and device evidence.
+
 # Assurance
 
 Run `python tests/assurance.py PATH_TO_PI` from the repository root with rustc available. The synthetic provider proposes correct calls for positives, stale terms or unauthorized actions otherwise. Compare exact plans, refusals and wrong plans separately. Any wrong plan or missing positive fails. A second TSV may be supplied outside the checkout. See [report](ASSURANCE.md) and the [release](https://github.com/styayur/mzkpi/releases/tag/v0.3.1).
