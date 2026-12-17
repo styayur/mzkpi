@@ -20,14 +20,14 @@ CASES = [
 ]
 
 
-def main(pi, mzk):
+def main(pi, mzk, titles=("竹影", "Ember Tide", "Ember")):
     with tempfile.TemporaryDirectory() as root:
         env = dict(os.environ, LOCALAPPDATA=root, XDG_CONFIG_HOME=root,
                    XDG_RUNTIME_DIR=root, MZKPI_MZK=mzk, MZK_MPV="missing")
         env.pop("JAMENDO_CLIENT_ID", None)
         folder = Path(root, "library")
         folder.mkdir()
-        for title in ("竹影", "Ember Tide", "Ember"):
+        for title in titles:
             (folder / f"Test - {title}.wav").touch()
         child = env.copy()
         child.pop("OPENAI_API_KEY", None)
