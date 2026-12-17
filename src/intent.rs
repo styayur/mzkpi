@@ -56,27 +56,42 @@ impl Scope {
             text.split(|c: char| !c.is_alphanumeric())
                 .any(|w| w == term)
         };
-        if has(&[
-            "不要",
-            "别再",
-            "不准",
-            "别暂停",
-            "别停止",
-            "别继续",
-            "别联网",
-            "不想听",
-            "别放",
-            "别播",
-            "not online",
-            "no jamendo",
-            "don't ",
-            "don’t ",
-            "do not ",
-            "without vocals",
-            "no vocals",
-            "no playback",
-            "never play",
-        ]) {
+        if text.matches('《').count() > 1
+            || (text.contains('《') && text.contains(['“', '"']))
+            || word("no")
+            || word("not")
+            || word("never")
+            || has(&[
+                "请勿",
+                "禁止",
+                "别给",
+                "别帮",
+                "先别",
+                "暂不",
+                "不播放",
+                "不放",
+                "不播",
+                "不要",
+                "别再",
+                "不准",
+                "别暂停",
+                "别停止",
+                "别继续",
+                "别联网",
+                "不想听",
+                "别放",
+                "别播",
+                "not online",
+                "no jamendo",
+                "don't ",
+                "don’t ",
+                "do not ",
+                "without vocals",
+                "no vocals",
+                "no playback",
+                "never play",
+            ])
+        {
             Self::Blocked
         } else if has(&[
             "播放吗",
@@ -122,6 +137,9 @@ impl Scope {
             Self::Status
         } else if has(&["搜索", "查找", "几首", "多少首", "how many"]) || word("search") {
             Self::Search
+        } else if text.ends_with(['?', '？', '吗', '么']) || word("or") || has(&["还是", "或者"])
+        {
+            Self::Blocked
         } else if controls("暂停") || controls("pause") {
             Self::Pause
         } else if controls("恢复") || controls("继续") || controls("resume") {
@@ -159,7 +177,9 @@ impl Scope {
 
     pub fn prepare(self, schema: &mut Value, system: &mut String) -> Result<()> {
         if self == Self::Blocked {
-            return Err("ambiguous negative request, specify a positive filter or use /different");
+            return Err(
+                "ambiguous or negative request, specify a positive filter or use /different",
+            );
         }
         let tools = schema.as_array_mut().ok_or("invalid tool schema")?;
         if self == Self::Online {
@@ -208,12 +228,25 @@ impl Scope {
             }) {
                 return Err("title is not a complete term in this request");
             }
-            if let Some((_, rest)) = lower.split_once('《')
-                && rest
-                    .split_once('》')
-                    .is_none_or(|(title, _)| title.trim() != q)
+        }
+        if name == "play_track" || (name == "search_music" && self == Self::Search) {
+            let lower = input.trim().to_lowercase();
+            let query = args["query"].as_str().unwrap_or("").trim().to_lowercase();
+            for (open, close) in [('《', '》'), ('“', '”'), ('"', '"')] {
+                if let Some((_, rest)) = lower.split_once(open)
+                    && rest
+                        .split_once(close)
+                        .is_none_or(|(title, _)| title.trim() != query)
+                {
+                    return Err("title differs from current request");
+                }
+            }
+            if self == Self::Search
+                && (query.is_empty()
+                    || !lower.contains(&query)
+                    || literal(self, input).is_some_and(|term| term.to_lowercase() != query))
             {
-                return Err("title differs from current request");
+                return Err("search differs from current request");
             }
         }
         if let Some(q) = args["query"].as_str().filter(|_| {
@@ -238,6 +271,7 @@ pub fn literal(scope: Scope, input: &str) -> Option<&str> {
     let text = input.trim().trim_end_matches(['.', '。', '!', '！']);
     let lower = text.to_ascii_lowercase();
     let prefixes: &[&str] = match scope {
+        Scope::Search => &["搜索", "查找", "search for ", "search "],
         Scope::Guided => &[
             "随机播放一首",
             "随机播放一些",
@@ -307,6 +341,25 @@ mod tests {
                 .validate("hello", "stop_music", &json!({}))
                 .is_err()
         );
+    }
+
+    #[test]
+    fn negative_and_uncertain_requests_cannot_authorize_writes() {
+        for prompt in [
+            "请勿播放《海》",
+            "禁止播放",
+            "暂不联网",
+            "Not now",
+            "Never resume",
+            "Is there a song called Rain?",
+            "播放《海》还是《河》",
+            "Play “Sun” or “Rain”",
+            "播放《海》和《河》",
+            "暂停吗？",
+        ] {
+            let scope = Scope::for_request(prompt);
+            assert!(scope == Scope::Blocked, "{prompt}");
+        }
     }
 
     #[test]

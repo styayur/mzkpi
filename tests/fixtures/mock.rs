@@ -42,14 +42,28 @@ fn main() {
                 .write(true)
                 .open("attempt")
                 .unwrap();
+            if env::var_os("DELAY_FAILURE").is_some() {
+                std::thread::sleep(std::time::Duration::from_secs(3));
+            }
             eprintln!("mzk: {marker} synthetic-secret");
         }
         std::process::exit(1)
     }
     if args.len() > 1 && ["--play", "--shuffle"].contains(&args[1].as_str()) {
         std::fs::write("effect", args.join("|")).unwrap();
-        println!("playing 春 — 月")
+        let label = if args[1] == "--play" {
+            args.last().unwrap().as_str()
+        } else {
+            "月"
+        };
+        println!("playing 春 — {label}")
     } else {
-        println!("1\t春 — 月\t")
+        let term = if env::var_os("ECHO_TERM").is_some() {
+            args.last().unwrap().as_str()
+        } else {
+            "月"
+        };
+        std::fs::write("searched", term).unwrap();
+        println!("1\t春 — {term}\t")
     }
 }

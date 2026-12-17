@@ -363,6 +363,57 @@ fn title_punctuation_is_only_relaxed_after_a_miss_on_unquoted_text() {
 }
 
 #[test]
+fn pending_jamendo_survives_abrupt_exit_and_degrades_without_storage() {
+    let state = tempfile::tempdir().unwrap();
+    let start = |root: &std::path::Path| {
+        let (d, mut c, h) = server_for(
+            "Jamendo folk",
+            vec![call("jamendo_music", json!({"query":"folk"}))],
+        );
+        c.env("LOCALAPPDATA", root)
+            .env("XDG_STATE_HOME", root)
+            .env("VERSION_TEST", "future")
+            .env("JAMENDO_CLIENT_ID", "fixture")
+            .env("JAMENDO_FAILURE", "Jamendo metadata timed out")
+            .arg("--online");
+        (d, c, h)
+    };
+    let (owner, mut cmd, h) = start(state.path());
+    let mut process = cmd.env("DELAY_FAILURE", "1").spawn().unwrap();
+    for _ in 0..200 {
+        if owner.path().join("attempt").is_file() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(25));
+    }
+    let started = owner.path().join("attempt").is_file();
+    process.kill().unwrap();
+    process.wait().unwrap();
+    h.join().unwrap();
+    assert!(started);
+    let (d, mut retry, h) = start(state.path());
+    assert!(
+        run(&mut retry, 1)["error"]
+            .as_str()
+            .unwrap()
+            .contains("cooling down")
+    );
+    h.join().unwrap();
+    assert!(!d.path().join("attempt").exists());
+    let blocked = state.path().join("file");
+    fs::write(&blocked, "keep").unwrap();
+    let (d, mut fallback, h) = start(&blocked);
+    assert!(
+        run(&mut fallback, 1)["error"]
+            .as_str()
+            .unwrap()
+            .contains("metadata timeout")
+    );
+    h.join().unwrap();
+    assert!(d.path().join("attempt").is_file());
+    assert_eq!(fs::read_to_string(blocked).unwrap(), "keep");
+}
+#[test]
 fn cooldown_crosses_processes_but_not_profiles() {
     let state = tempfile::tempdir().unwrap();
     for i in 0..3 {
@@ -418,5 +469,40 @@ fn granite_array_is_opt_in_and_scoped() {
         run(&mut c, if ok { 0 } else { 1 });
         h.join().unwrap();
         assert_eq!(d.path().join("effect").exists(), ok);
+    }
+}
+
+#[test]
+fn alternating_targets_and_equal_size_searches_are_bound_to_the_turn() {
+    for (prompt, target, stale, tool) in [
+        ("播放《山川》", "山川", "山", "play_track"),
+        ("Play “Blue Sky”", "Blue Sky", "Sky", "play_track"),
+        ("播放《山》", "山", "山川", "play_track"),
+        ("Play \"Sky\"", "Sky", "Blue Sky", "play_track"),
+        ("搜索山川", "山川", "山", "search_music"),
+        ("Search for Blue Sky", "Blue Sky", "Sky", "search_music"),
+        ("查找山", "山", "山川", "search_music"),
+        ("Search for Sky", "Sky", "Blue Sky", "search_music"),
+    ] {
+        for (term, valid) in [(target, true), (stale, false)] {
+            let (d, mut c, h) = server_for(prompt, vec![call(tool, json!({"query":term}))]);
+            let out = run(c.env("ECHO_TERM", "1"), if valid { 0 } else { 1 });
+            h.join().unwrap();
+            if tool == "search_music" {
+                if valid {
+                    assert_eq!(out["result"]["count"], 1);
+                    assert_eq!(
+                        fs::read_to_string(d.path().join("searched")).unwrap(),
+                        target
+                    );
+                } else {
+                    assert!(!d.path().join("searched").exists());
+                }
+            }
+            assert_eq!(
+                d.path().join("effect").exists(),
+                valid && tool == "play_track"
+            );
+        }
     }
 }

@@ -161,10 +161,16 @@ impl Mzk<'_> {
             .kill_on_drop(true)
             .args(args);
         let deadline = if args[0] == "p" { 45 } else { 35 };
+        if let Some(guard) = &permit {
+            guard.hold(deadline);
+        }
         let out = tokio::time::timeout(Duration::from_secs(deadline), cmd.output())
             .await
             .map_err(|_| "mzk timeout, check player status")?
             .map_err(|_| "cannot start mzk")?;
+        if let Some(guard) = &permit {
+            guard.complete();
+        }
         if !out.status.success()
             && args[0] == "machine-v1"
             && serde_json::from_slice::<Value>(&out.stdout).is_ok_and(|v| v["ok"] == true)

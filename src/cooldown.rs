@@ -74,16 +74,24 @@ impl Permit {
                 && (1..=60_000).contains(&end.saturating_sub(now))
             {
                 return Err(
-                    "Jamendo cooling down after network failure or rate limit, try local playback",
+                    "Jamendo cooling down after failure, interruption or rate limit, check player status",
                 );
             }
         }
         // Ignore invalid and implausibly distant timestamps, including clock rollback.
-        let _ = fs::remove_file(&deadline);
+        if fs::symlink_metadata(&deadline).is_ok_and(|m| m.is_file()) {
+            let _ = fs::remove_file(&deadline);
+        }
         Ok(Some(Self {
             _lock: file,
             deadline,
         }))
+    }
+    // Keep the deadline if the caller disappears while mzk may still be running.
+    pub fn complete(&self) {
+        if fs::symlink_metadata(&self.deadline).is_ok_and(|m| m.is_file()) {
+            let _ = fs::remove_file(&self.deadline);
+        }
     }
     pub fn hold(&self, seconds: u64) {
         self.record(millis() + u128::from(seconds) * 1000)
@@ -98,6 +106,24 @@ impl Permit {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn unavailable_state_and_pending_deadlines() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("file");
+        fs::write(&path, "untouched").unwrap();
+        assert!(Permit::acquire(&path, 0).unwrap().is_none());
+        assert_eq!(fs::read_to_string(path).unwrap(), "untouched");
+        let open = |t| Permit::acquire(d.path(), t);
+        let guard = open(0).unwrap().unwrap();
+        guard.record(45000);
+        drop(guard);
+        assert!(open(44999).is_err());
+        let guard = open(45000).unwrap().unwrap();
+        guard.record(90000);
+        guard.complete();
+        drop(guard);
+        assert!(open(45001).unwrap().is_some());
+    }
     #[test]
     fn exclusive_until_exit_then_expire_and_recover() {
         let d = tempfile::tempdir().unwrap();
