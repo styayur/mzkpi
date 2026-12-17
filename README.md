@@ -1,10 +1,35 @@
-# mzkPi · Refinement
+# mzkPi
 
-Use `/play Full Title`, `/search text`, `/pause`, `/resume`, `/stop`, `/status` or `/random` for model-free commands. Quote titles in natural language. A bare Jamendo mention grants no permission. Use `/jamendo query` with --online and your client ID. See [Assurance](docs/ASSURANCE.md).
+Ask for a song in the terminal. mzkPi translates intent into constrained music tools. [mzk Alpha 4](https://github.com/styayur/mzk/releases/tag/v0.1.0-alpha.4) searches and controls detached mpv. One song per request. No server or GUI. Independent MIT project inspired by [Pi](https://pi.dev/)'s provider, session and tool design, with no affiliation or endorsement.
 
 [简体中文](README.zh-CN.md) · [Downloads](https://github.com/styayur/mzkpi/releases) · [Verification](docs/VERIFICATION.md)
 
-Ask for a song in the terminal. mzkPi translates intent into constrained music tools. [mzk Alpha 4](https://github.com/styayur/mzk/releases/tag/v0.1.0-alpha.4) searches and controls detached mpv. One song per request. No server or GUI. Independent MIT project inspired by [Pi](https://pi.dev/)'s provider, session and tool design, with no affiliation or endorsement.
+## First listen
+
+Extract the Windows or Linux x86-64 archive, compare its SHA-256 with SHA256SUMS, and put the binary on PATH. Alternatively use stable Rust and native build tools with `cargo build --locked --release`. Install mzk **0.1.0-alpha.4** and mpv **0.40+** separately on absolute PATH entries or set absolute MZKPI_MZK and MZK_MPV paths.
+
+```powershell
+mzk library add "$HOME/Music"
+mzkpi doctor
+mzkpi --random --dry-run
+mzkpi --random
+```
+
+For natural language, supply OPENAI_API_KEY via a trusted environment secret manager. The default Chat Completions endpoint and model are in config.example.json. For a tool-capable gateway copy that file, edit base_url (including /v1), model, key_env (variable name only), timeout_secs (1–180 per request) and max_rounds (1–12). Point MZKPI_CONFIG at the copy. HTTP and empty key_env are allowed only on loopback. Use UTF-8 JSON.
+
+```powershell
+mzkpi config
+mzkpi --dry-run -p "Shuffle local tracks matching piano"
+mzkpi --json -p "Pause playback"
+mzkpi --skill music-exploration -p "Explore local jazz"
+mzkpi
+```
+
+Interactive commands are /random, /help, /model, /status, /clear and /exit. Each model turn receives only the current request and strategy. Use /another or /different to reuse the local filter. Repeat the full title for a new direct request. Status and search intents are read-only when recognized. For recognized status questions, a missing or unrelated call can fall back to a local status read, marked local_status_fallback in JSON. Use /status for deterministic status. Ctrl+C cancels pending work. JSON emits one object per result with ok and result or error. Exit 0 success, 1 operation, 2 parse error, 130 interruption. Dry runs may contact the model and read the library. They never verify playback.
+
+Use `/play Full Title`, `/search text`, `/pause`, `/resume`, `/stop`, `/status` or `/random` for model-free commands. Quote titles in natural language. A bare Jamendo mention grants no permission. Use `/jamendo query` with --online and your client ID. See [Assurance](docs/ASSURANCE.md).
+
+Model calls may incur charges. Review [security](SECURITY.md) before enabling a provider.
 
 Quote one exact title or give a short literal search. Ambiguous questions, alternatives and negatives can be rejected, including polite requests. Some unrecognized wording can still produce a wrong plan. Check uncertain requests with --dry-run. After interruption a shared Jamendo deadline may remain for up to 45 seconds from dispatch. A dropped stream may end when the buffer runs out. There is no automatic stream resume.
 
@@ -33,29 +58,6 @@ Try /drift with night, rain, quiet, tension, jazz or piano, or give up to four a
 
 /associate uses local scene words. With a configured provider try `/imagine a storm at sea | ocean`. Only the scene goes to the model. The client checks suggestions against the library and may use a related keyword or local scene clues. Set `"imagine_fallback":true` to allow the explicit word after | on malformed suggestions too. No match stops the request.
 
-## First listen
-
-Extract the Windows or Linux x86-64 archive, compare its SHA-256 with SHA256SUMS, and put the binary on PATH. Alternatively use stable Rust and native build tools with `cargo build --locked --release`. Install mzk **0.1.0-alpha.4** and mpv **0.40+** separately on absolute PATH entries or set absolute MZKPI_MZK and MZK_MPV paths.
-
-```powershell
-mzk library add "$HOME/Music"
-mzkpi doctor
-mzkpi --random --dry-run
-mzkpi --random
-```
-
-For natural language, supply OPENAI_API_KEY via a trusted environment secret manager. The default Chat Completions endpoint and model are in config.example.json. For a tool-capable gateway copy that file, edit base_url (including /v1), model, key_env (variable name only), timeout_secs (1–180 per request) and max_rounds (1–12). Point MZKPI_CONFIG at the copy. HTTP and empty key_env are allowed only on loopback. Use UTF-8 JSON.
-
-```powershell
-mzkpi config
-mzkpi --dry-run -p "Shuffle local tracks matching piano"
-mzkpi --json -p "Pause playback"
-mzkpi --skill music-exploration -p "Explore local jazz"
-mzkpi
-```
-
-Interactive commands are /random, /help, /model, /status, /clear and /exit. Each model turn receives only the current request and strategy. Use /another or /different to reuse the local filter. Repeat the full title for a new direct request. Status and search intents are read-only when recognized. For recognized status questions, a missing or unrelated call can fall back to a local status read, marked local_status_fallback in JSON. Use /status for deterministic status. Ctrl+C cancels pending work. JSON emits one object per result with ok and result or error. Exit 0 success, 1 operation, 2 parse error, 130 interruption. Dry runs may contact the model and read the library. They never verify playback.
-
 ## Local Granite compatibility
 
 For a trusted local llama.cpp endpoint serving Granite 3.3 Instruct, add `"granite_tools": true` to the JSON configuration. Use your server's actual model alias. A minimal loopback example follows.
@@ -80,4 +82,6 @@ With --online, a registered JAMENDO_CLIENT_ID and mzk Alpha 4, the lookup may re
 
 The provider receives requests and strategy text. Review [security](SECURITY.md), [tools and limits](docs/MZK_COMPATIBILITY.md), [skills](docs/SKILLS.md) and [research](docs/RESEARCH.md). See [live evidence and outstanding checks](docs/VERIFICATION.md).
 
-Use Alpha 3 for mpv versions starting with v. Doctor checks IPC and audio options. Dry runs check local candidates. --random ignores MZKPI_CONFIG entirely.
+Doctor checks IPC and audio options. Dry runs check local candidates. --random ignores MZKPI_CONFIG entirely.
+
+[MIT](LICENSE)
