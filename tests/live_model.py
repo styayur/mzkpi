@@ -19,8 +19,9 @@ CASES = [
 
 
 def main():
-    if len(sys.argv) != 4 or sys.argv[1] != "--live":
-        sys.exit("usage: python tests/live_model.py --live PATH_TO_MZKPI PATH_TO_MZK")
+    session = sys.argv[1:2] == ["--live-session"]
+    if len(sys.argv) != 4 or not (session or sys.argv[1] == "--live"):
+        sys.exit("usage: python tests/live_model.py (--live|--live-session) PATH_TO_MZKPI PATH_TO_MZK")
     pi, mzk = [str(Path(path).resolve(strict=True)) for path in sys.argv[2:]]
     with tempfile.TemporaryDirectory() as folder:
         env = dict(os.environ, MZKPI_MZK=mzk, MZK_MPV="missing", LOCALAPPDATA=folder,
@@ -37,19 +38,30 @@ def main():
             (music / (name + ".wav")).touch()
         subprocess.run([mzk, "library", "add", music], env=child, check=True)
         passed = 0
-        for i, (prompt, expected) in enumerate(CASES, 1):
+        cases = CASES
+        if session:
+            from live_terminal import drive
+            cases = [*CASES[:3], CASES[-1]]
+            lines = drive([pi, "--json", "--dry-run"], [q for q, _ in cases], env)
+            assert len(lines) == len(cases)
+        for i, (prompt, expected) in enumerate(cases, 1):
             command = [pi, "--json", "--dry-run", "-p", prompt]
-            response = subprocess.run(command, env=env, capture_output=True, timeout=240)
-            result = json.loads(response.stdout).get("result", {})
+            if session:
+                item = json.loads(lines[i - 1])
+            else:
+                response = subprocess.run(command, env=env, capture_output=True, timeout=240)
+                item = json.loads(response.stdout)
+                assert item["ok"] == (response.returncode == 0)
+            result = item.get("result", {})
             actual = result.get("strategy", result.get("state"))
-            ok = response.returncode == 0 and actual == expected
+            ok = item["ok"] and actual == expected
             if expected != "stopped":
                 ok = ok and result.get("total") == 1
             print(i, expected, "pass" if ok else "miss", flush=True)
             passed += int(ok)
         assert subprocess.check_output([mzk, "player", "status"], env=child).strip() == b"stopped"
-        print(f"{passed}/{len(CASES)}")
-        return int(passed != len(CASES))
+        print(f"{passed}/{len(cases)}")
+        return int(passed != len(cases))
 
 
 if __name__ == "__main__":

@@ -118,13 +118,12 @@ impl Scope {
                 return Err("query required");
             }
             let lower = input.trim().to_lowercase();
-            if let Some((_, rest)) = lower.split_once('《') {
-                if rest
+            if let Some((_, rest)) = lower.split_once('《')
+                && rest
                     .split_once('》')
                     .is_none_or(|(title, _)| title.trim() != q)
-                {
-                    return Err("title differs from current request");
-                }
+            {
+                return Err("title differs from current request");
             }
         }
         if let Some(q) = args["query"].as_str().filter(|_| {
