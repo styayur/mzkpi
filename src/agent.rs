@@ -47,11 +47,7 @@ impl Session {
                     json!({"filter":self.filter,"recent":self.recent.len(),"persistent":false,"cues":self.cues}),
                 ));
             }
-            "/wider" | "扩大探索范围" | "/explore" | "帮我探索新的音乐" => {
-                self.cues.clear();
-                self.trail.remember(&[]);
-                self.filter = None
-            }
+            "/wider" | "扩大探索范围" | "/explore" | "帮我探索新的音乐" => {}
             "/another" | "再来一首类似的" | "/different" | "不要刚才那个艺术家" => {
                 args["artist"] = json!(if matches!(input.trim(), "/another" | "再来一首类似的")
                 {
@@ -70,8 +66,9 @@ impl Session {
             }
             _ => return None,
         }
+        let args_empty = args == json!({});
         let result = t.call(tool, args, &mut self.recent, input).await;
-        if tool == "play_track" && result.is_ok() {
+        if (tool == "play_track" || (tool == "discover_music" && args_empty)) && result.is_ok() {
             self.cues.clear();
             self.trail.remember(&[]);
             self.filter = None;

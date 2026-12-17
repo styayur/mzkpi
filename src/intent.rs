@@ -193,6 +193,11 @@ fn parse(input: &str) -> (Scope, Option<&str>) {
                             | "pause"
                             | "resume"
                             | "play"
+                            | "after"
+                            | "before"
+                            | "unless"
+                            | "tomorrow"
+                            | "except"
                             | "later"
                             | "maybe"
                             | "random"
@@ -201,8 +206,9 @@ fn parse(input: &str) -> (Scope, Option<&str>) {
                     )
                 })
                 || [
-                    "不", "别", "吗", "么", "还是", "或者", "然后", "再", "先", "联网", "在线",
-                    "暂停", "停止", "播放", "随机", "搜索", "什么", "哪", "是否", "明天",
+                    "不", "别", "吗", "么", "还是", "或", "然后", "再", "先", "联网", "在线",
+                    "暂停", "停止", "播放", "随机", "搜索", "什么", "哪", "是否", "明天", "之后",
+                    "稍后", "等会", "能否", "和", "之前", "以后",
                 ]
                 .iter()
                 .any(|w| q.contains(w))
@@ -242,7 +248,7 @@ impl Scope {
     pub fn prepare(self, schema: &mut Value, system: &mut String) -> Result<()> {
         if self == Self::Blocked {
             return Err(
-                "ambiguous or negative request, specify a positive filter or use /different",
+                "Please choose /search text, /play title or /status. 请选择搜索、点播或查看状态。",
             );
         }
         let tools = schema.as_array_mut().ok_or("invalid tool schema")?;

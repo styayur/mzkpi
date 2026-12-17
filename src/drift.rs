@@ -162,9 +162,6 @@ impl agent::Session {
         let line = line.trim();
         let (cmd, arg) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
         let arg = arg.trim();
-        if matches!(cmd, "/trail" | "/leave" | "/back" | "/distance") {
-            return Some(self.trail.edit(cmd, arg, &mut self.cues, &mut self.filter));
-        }
         if !matches!(
             cmd,
             "/associate"
@@ -213,6 +210,7 @@ impl agent::Session {
             }) {
                 return Err("use /imagine scene | one local cue");
             }
+            t.check_sensitive(arg)?;
             let mut words = match imagine(t.cfg, scene).await {
                 Ok(words) => words,
                 Err(

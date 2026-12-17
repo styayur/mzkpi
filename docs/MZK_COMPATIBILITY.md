@@ -1,3 +1,7 @@
+# Refinement 0.4.1
+
+Unchanged machine-v1. Search uses offsets in steps of 256 up to 1,024 eligible rows. Repeated IDs within a group, changed totals and incomplete pages stop selection. There is no cross-page snapshot. A relaxed repeat may trigger one read with exclude before conditional play. No retry after play.
+
 # Wanderlust 0.4.0
 
 Same mzk Alpha 4, credentials and configuration. Requires machine-v1 search with rows for multi-cue draws, detours and vocabulary. Uses at most 256 rows per search and conditional play. Older Alpha 2 does not support journeys. The JSON sampler is unique, reservoir or detour. union counts distinct candidates before recency. total covers one winning group or the eligible detour tier. No persistent migration.

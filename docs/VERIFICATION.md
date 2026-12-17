@@ -1,3 +1,7 @@
+# Refinement
+
+tests/joint.py now covers 255–258 rows, including 257 overlapping matches. See [audit and listening checklist](REFINEMENT.md) and [release measurements](https://github.com/styayur/mzkpi/releases/tag/v0.4.1).
+
 # Wanderlust
 
 Run cargo test --workspace -- --nocapture for seeded distribution tests and CLI checks. The public workflow also drives 15 session commands against released Alpha 4 using tests/joint.py. [Experiment protocol](WANDERLUST.md) and [release report](https://github.com/styayur/mzkpi/releases/tag/v0.4.0) separate model, timing and device evidence.

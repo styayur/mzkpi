@@ -43,5 +43,17 @@ with tempfile.TemporaryDirectory() as folder:
     assert r[5]["current"] == 1 and r[6]["current"] == 2 and r[7]["current"] is None
     assert r[8]["direction"] == ["月01"] and not r[10]["detour"]
     assert not r[11]["trail"] and not r[14]["trail"] and r[14]["distance"] == 0.25
+    # One unique off-topic row, then cross the machine-v1 page boundary.
+    (music / "Wind - Sun.wav").touch()
+    for n in (255, 256, 257, 258):
+        (music / f"春 - 月{n}.wav").touch()
+        if n == 255:
+            for i in range(153):
+                (music / f"春 - 月extra{i}.wav").touch()
+        prompts = ["/drift 月 | 春", "/far", "/near", "/trail"]
+        rows = [json.loads(x)["result"] for x in drive([pi, "--json", "--dry-run"], prompts, env)]
+        assert rows[0]["union"] == n-1 == rows[2]["union"]
+        assert rows[1]["basis"] == "outside visible cues" and rows[1]["total"] == 1
+        assert rows[3]["current"] == 1
     assert run(mzk, "player", "status") == "stopped"
     print(run(pi, "--version"), run(mzk, "--version"), "offline joint smoke passed")

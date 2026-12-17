@@ -5,6 +5,7 @@ use rand::{
 };
 use std::collections::HashMap;
 
+pub const LIMIT: usize = 1024;
 #[derive(Default)]
 pub struct Trail {
     nodes: Vec<Vec<String>>,
@@ -96,7 +97,7 @@ pub fn away(
 ) -> Result<&'static str> {
     let count = page["total"].as_u64().ok_or("missing count")?;
     let rows = page["rows"].as_array_mut().ok_or("invalid catalog page")?;
-    if count != rows.len() as u64 || count > 256 {
+    if count != rows.len() as u64 || count > LIMIT as u64 {
         return Err("incomplete catalog page");
     }
     let previous = recent.last();
@@ -155,7 +156,7 @@ pub fn draw(
     let mut ids = HashMap::new();
     for (cue, page) in pages.iter().enumerate() {
         let rows = page["rows"].as_array().ok_or("invalid catalog page")?;
-        if page["total"].as_u64() != Some(rows.len() as u64) || rows.len() > 256 {
+        if page["total"].as_u64() != Some(rows.len() as u64) || rows.len() > LIMIT {
             return Err("incomplete catalog page");
         }
         for row in rows {
@@ -185,7 +186,13 @@ pub fn draw(
     }
     let total = union.len();
     // Fresh first, then model or explicit primary cues, then local recovery.
-    let tier = |t: &Ticket| (t.recent, t.cue >= priority);
+    let tier = |t: &Ticket| {
+        (
+            t.recent,
+            t.cue >= priority,
+            history.last().is_some_and(|r| t.row["id"] == r.id),
+        )
+    };
     let best = union
         .iter()
         .map(tier)
@@ -283,6 +290,35 @@ mod tests {
             if d == 0.0 || d == 1.0 {
                 assert_eq!(away as f64, 100000.0 * d)
             }
+        }
+    }
+
+    #[test]
+    fn long_walk_with_missing_artists_and_exhausted_theme() {
+        let mut rng = StdRng::seed_from_u64(41);
+        let page = json!({"total":2,"rows":[
+            {"id":"1","artist_id":"","label":"moon","album":""},
+            {"id":"2","artist_id":"","label":"moon","album":""}
+        ]});
+        let mut history = vec![];
+        let mut path = Trail::default();
+        for n in 0..10000 {
+            path.remember(&[n.to_string()]);
+            let mut pool = page.clone();
+            assert_eq!(
+                away(&mut pool, &["moon".into()], &history, 8).unwrap(),
+                "theme overlap"
+            );
+            let (v, _) = draw(&[pool], &history, Exploration::default(), 1, &mut rng).unwrap();
+            let id = v["track"]["id"].as_str().unwrap();
+            assert!(history.last().is_none_or(|r| r.id != id));
+            let mut row = recent(id.parse().unwrap());
+            row.artist_id.clear();
+            history.push(row);
+            if history.len() > 8 {
+                history.remove(0);
+            }
+            assert!(path.nodes.len() <= 8);
         }
     }
 

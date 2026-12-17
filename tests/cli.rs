@@ -632,3 +632,53 @@ fn trail_edits_do_not_start_playback_and_empty_near_fails() {
         assert!(!d.path().join("effect").exists());
     }
 }
+
+#[test]
+fn clarify_before_dispatch_and_block_secret_echo() {
+    for prompt in [
+        "在线播放雨或雪",
+        "播放雨和雪",
+        "Play Moon tomorrow",
+        "Shuffle jazz unless busy",
+        "play synthetic-secret",
+        "/imagine synthetic-secret",
+    ] {
+        let (d, mut c) = fixture();
+        let r = run(
+            c.env("VERSION_TEST", "future")
+                .env("JAMENDO_CLIENT_ID", "fixture")
+                .args(["--online", "-p", prompt]),
+            1,
+        );
+        let error = r["error"].as_str().unwrap();
+        assert!(
+            error.contains("/search") || error.contains("sensitive"),
+            "{r}"
+        );
+        assert!(!d.path().join("effect").exists() && !d.path().join("attempt").exists());
+    }
+}
+
+#[test]
+fn local_edits_and_random_are_independent() {
+    let (_d, mut c) = fixture();
+    assert_eq!(
+        run(
+            c.env("MZKPI_MZK", "missing").args(["-p", "/distance 0.3"]),
+            0
+        )["result"]["distance"],
+        0.3
+    );
+    for q in [" /random ", "shuffle", "随机播放一首"] {
+        let (d, mut c) = fixture();
+        run(
+            c.env("MZKPI_CONFIG", "missing")
+                .args(["--skill", "missing.json", "-p", q]),
+            0,
+        );
+        assert_eq!(
+            fs::read_to_string(d.path().join("effect")).unwrap(),
+            "local|--shuffle"
+        );
+    }
+}

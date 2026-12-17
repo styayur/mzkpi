@@ -1,3 +1,9 @@
+# 0.4.1 — Refinement
+
+Preserve complete groups across page boundaries, avoid immediate repeats when exhausted and keep failed widening from losing direction. Clarify ambiguous commands. No dependency changes.
+
+跨页去重与绕行，减少耗尽后的连播，扩大范围失败时保留原方向，含糊请求给出澄清选项。
+
 # 0.4.0 — Wanderlust
 
 Set detour probability, revisit session directions and explore local words. Deduplicate complete cue groups. Keep independent native shuffle.
