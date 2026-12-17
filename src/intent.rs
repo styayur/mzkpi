@@ -1,7 +1,6 @@
 use crate::*;
 
-// Scope the schema and enforce the same boundary on the response. A provider
-// can return calls that were never advertised.
+// The provider sees a stable vocabulary. Its response must still match this turn.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Scope {
     Blocked,
@@ -39,6 +38,16 @@ impl Scope {
             Self::Blocked
         } else if has(&[
             "播放吗",
+            "在播吗",
+            "是什么歌",
+            "什么歌曲",
+            "播的什么",
+            "还在放吗",
+            "播放了什么",
+            "what is on",
+            "what’s playing",
+            "is it playing",
+            "what are you playing",
             "在播放哪",
             "正在放哪",
             "播的是",
@@ -75,37 +84,44 @@ impl Scope {
         }
     }
 
-    fn allows(self, name: &str) -> bool {
-        match self {
-            Self::Blocked => false,
-            Self::Status => name == "get_player_status",
-            Self::Search => name == "search_music",
-            Self::Named => name == "play_track",
-            Self::Guided => name == "shuffle_music",
-            Self::Explore => name == "discover_music",
-            Self::Online => name == "jamendo_music",
-            Self::Local => name != "jamendo_music",
-        }
+    fn required(self) -> Option<&'static str> {
+        Some(match self {
+            Self::Blocked | Self::Local => return None,
+            Self::Status => "get_player_status",
+            Self::Search => "search_music",
+            Self::Named => "play_track",
+            Self::Guided => "shuffle_music",
+            Self::Explore => "discover_music",
+            Self::Online => "jamendo_music",
+        })
     }
 
-    pub fn restrict(self, schema: &mut Value) -> Result<()> {
+    pub fn prepare(self, schema: &mut Value, system: &mut String) -> Result<()> {
         if self == Self::Blocked {
             return Err("ambiguous negative request, specify a positive filter or use /different");
         }
         let tools = schema.as_array_mut().ok_or("invalid tool schema")?;
-        tools.retain(|t| {
-            t["function"]["name"]
-                .as_str()
-                .is_some_and(|n| self.allows(n))
-        });
-        if tools.is_empty() {
-            return Err("Jamendo requires --online and JAMENDO_CLIENT_ID");
+        if self == Self::Online {
+            if !tools
+                .iter()
+                .any(|t| t["function"]["name"] == "jamendo_music")
+            {
+                return Err("Jamendo requires --online and JAMENDO_CLIENT_ID");
+            }
+        } else {
+            tools.retain(|t| t["function"]["name"] != "jamendo_music");
+        }
+        if let Some(name) = self.required() {
+            system.push_str(&format!(" For this request use {name}."));
         }
         Ok(())
     }
 
     pub fn validate(self, input: &str, name: &str, args: &Value) -> Result<()> {
-        if !self.allows(name) {
+        if self == Self::Blocked
+            || self.required().is_some_and(|n| n != name)
+            || (name == "jamendo_music" && self != Self::Online)
+        {
             return Err(if name == "jamendo_music" {
                 "Jamendo requires an explicit online request"
             } else {
@@ -118,6 +134,16 @@ impl Scope {
                 return Err("query required");
             }
             let lower = input.trim().to_lowercase();
+            // A short old title must not match the start of a longer new one.
+            if !lower.match_indices(&q).any(|(at, _)| {
+                let before = lower[..at].chars().next_back();
+                let after = lower[at + q.len()..].chars().next();
+                let embedded = before.is_some_and(|c| c.is_ascii_alphanumeric())
+                    && q.starts_with(|c: char| c.is_ascii_alphanumeric());
+                !embedded && after.is_none_or(|c| !c.is_alphanumeric())
+            }) {
+                return Err("title is not a complete term in this request");
+            }
             if let Some((_, rest)) = lower.split_once('《')
                 && rest
                     .split_once('》')

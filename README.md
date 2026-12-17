@@ -25,11 +25,11 @@ mzkpi --skill music-exploration -p "Explore local jazz"
 mzkpi
 ```
 
-Interactive commands are /random, /help, /model, /status, /clear and /exit. Last five playback requests and latest filter guide follow-ups. Ctrl+C cancels pending work. JSON emits one object per result with ok and result or error. Exit 0 success, 1 operation, 2 parse error, 130 interruption. Dry runs may contact the model and read the library. They never verify playback.
+Interactive commands are /random, /help, /model, /status, /clear and /exit. Each model turn receives only the current request and strategy. Use /another or /different to reuse the local filter. Repeat the full title for a new direct request. Status and search intents are read-only when recognized. Use /status for deterministic status. Ctrl+C cancels pending work. JSON emits one object per result with ok and result or error. Exit 0 success, 1 operation, 2 parse error, 130 interruption. Dry runs may contact the model and read the library. They never verify playback.
 
 ## Online recovery
 
-With --online, a registered JAMENDO_CLIENT_ID and mzk Alpha 4, the lookup may retry a transient metadata failure once before playback. Rate limits and provider rejections stop the operation. On an unconfirmed stream, check mzk player status before trying again. There is no automatic replay. mzkpi doctor reports jamendo_recovery_supported separately from authorization.
+With --online, a registered JAMENDO_CLIENT_ID and mzk Alpha 4, the lookup may retry a transient metadata failure once before playback. Rate limits and provider rejections stop the operation. On an unconfirmed stream, check mzk player status before trying again. There is no automatic replay. In the same interactive session, transient failures suppress new Jamendo commands for five seconds and rate limits for one minute. Local playback remains available. Explicitly mention Jamendo or online playback in each request. mzkpi doctor reports jamendo_recovery_supported separately from authorization.
 
 ## Selection
 

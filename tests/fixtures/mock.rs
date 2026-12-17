@@ -12,6 +12,11 @@ fn main() {
     if args[0] == "machine-v1" && env::var("VERSION_TEST").as_deref() == Ok("future") {
         let req = &args[1];
         let track = r#"{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","artist_id":"","album":"","label":"春 — 月"}"#;
+        if req.contains(r#""query":"月.""#) {
+            let err = env::var("DIRECT_ERROR").unwrap();
+            println!(r#"{{"api":1,"ok":false,"error":"{err}"}}"#);
+            std::process::exit(1)
+        }
         let body = if req.contains("\"capabilities\"") {
             r#"{"version":"future","features":["sample","direct","search","conditional_play","weighted","player","jamendo_retry"]}"#.to_owned()
         } else if req.contains("\"play\"") {

@@ -1,3 +1,9 @@
+# Discovery 0.2.1
+
+Run python tests/live_model.py --live-session PATH_TO_MZKPI PATH_TO_MZK with an explicitly configured tool-capable provider. It uses one isolated terminal for a named title, two different filters and a status question. Compare with --live for seven independent prompts. Each may incur provider costs. Both use synthetic labels and dry runs. See release notes for actual observations. CI separately injects stale structured calls and simulates network errors and cooldown expiry.
+
+真实模型多轮测试全程预演。播放证据与模型策略命中率分开记录，模拟故障不计为真实网络验收。
+
 # Discovery 0.2.0
 
 Ubuntu 24.04 under WSL2 ran the native Linux mzk and mzkPi preview archives and Linux mpv v0.42.0 with PulseAudio forwarded through WSLg. Closing a private pseudo-terminal after the launcher exited left playback active. Stereo PCM, 22,050 Hz, zero position change over three seconds paused, 2.99 seconds of progress over three seconds resumed, replacement and EOF were observed. The listener confirmed audio, pause, resume and replacement. This covers the WSLg output route. Bare-metal ALSA devices were not exercised.

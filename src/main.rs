@@ -139,7 +139,9 @@ async fn run(cli: Cli) -> Result<()> {
         Some(Action::Doctor) => {
             let mzk = t.probe().await?;
             let version = t.player_version().await?;
-            let state = t.call("get_player_status", json!({}), &mut vec![]).await?;
+            let state = t
+                .call("get_player_status", json!({}), &mut vec![], "")
+                .await?;
             show(
                 json!({"mzk":mzk,"mpv":version,"player":state["state"],"model_key_present":env::var_os(&cfg.key_env).is_some(),"jamendo":t.online,"jamendo_recovery_supported":t.recovery.get()}),
             );
@@ -199,12 +201,12 @@ async fn run(cli: Cli) -> Result<()> {
                     t.machine.set(false);
                 }
                 return t
-                    .call("shuffle_music", json!({}), &mut session.recent)
+                    .call("shuffle_music", json!({}), &mut session.recent, "")
                     .await;
             }
             if interactive && line.trim() == "/status" {
                 return t
-                    .call("get_player_status", json!({}), &mut session.recent)
+                    .call("get_player_status", json!({}), &mut session.recent, "")
                     .await;
             }
             if let Some(result)=session.shortcut(&t,&line).await{return result;}

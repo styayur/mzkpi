@@ -4,6 +4,8 @@
 
 用自然语言点一首歌。mzkPi 负责理解需求、调用工具和随机抽样，[mzk](https://github.com/styayur/mzk/releases/tag/v0.1.0-alpha.4) 负责搜索和控制独立运行的 mpv。借鉴 [Pi](https://pi.dev/) 的供应商接口、工具循环和会话思路，独立开发，未获 Pi 官方背书。
 
+每次在线请求都需明确提及 Jamendo 或在线播放，并使用 --online 及注册凭据。mzk 的有限恢复失败后，同一交互会话遇到连接中断或超时会暂停新在线请求 5 秒，限流时暂停 60 秒。本地播放仍可用。不会自动重放播放器命令。
+
 ## 快速上手
 
 核对 SHA256SUMS，解压 Windows 或 Linux x86-64 包。将 mzkpi、另行安装的 mzk 0.1.0-alpha.4 和 mpv 0.40+ 加入 PATH，也可用 MZKPI_MZK、MZK_MPV 指定后两者的绝对路径。PowerShell 7 示例如下。
@@ -24,7 +26,7 @@ mzkpi --json -p "暂停"
 mzkpi
 ```
 
-交互支持 /random, /help、/model、/status、/clear、/exit。保留最近五条播放请求及最新筛选词。模型会收到请求和策略文本。预演可能调用模型和查询曲库，但不会更改播放状态。
+交互支持 /random, /help、/model、/status、/clear、/exit。每轮只向模型发送当前请求和策略，不回传旧点播。/another 与 /different 在本地继承筛选条件。再次点播请明确歌名。识别为状态或搜索的请求只读，查状态可直接用 /status。预演可能调用模型和查询曲库，但不会更改播放状态。
 
 交互中可说“随机来一首”“再来一首类似的”（按推断艺术家）“不要刚才那个艺术家”“扩大探索范围”“回到完全随机”。艺术家条件仅用于当前请求。用 /preferences 查看短期状态，/clear 清除。不会自动保存偏好。可选 JSON 策略调整去重窗口及多样性。
 

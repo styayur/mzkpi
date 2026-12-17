@@ -4,6 +4,12 @@ Prefer mzk Alpha 4. Alpha 3 retains the full local API without network recovery.
 
 推荐 Alpha 4。Alpha 3 可继续使用完整本地接口，缺少弱网恢复。兼容程序必须通过能力检查。模型无法传入播放 ID，发现和点播均在本机完成。曲目引用基于路径、大小与修改时间，不能检测同时间同大小的替换。
 
+## 0.2.1
+
+Session cooldown is process-local and does not replace the provider's limits. A failed connection, timeout, interrupted metadata or HTTP 408/502/503/504 starts a five-second hold. HTTP 429 and provider code 6 start a sixty-second hold. Only new online playback is gated. No new retries or media caches. The optional recovery flag still belongs to mzk. The terminal may display a model or player error if a service stays unavailable.
+
+冷却只限制当前进程内的新在线播放。mzkPi 不负责网络重试，不修改 mzk 的浏览接口。未确认启动时请先用 /status 查询。
+
 ## Network boundary
 
 The optional jamendo_retry capability enables MZK_JAMENDO_RETRY=1 only for an authorized mzk p child. The 45-second subprocess limit covers up to two initial lookups, one shared retry and player confirmation. The ordinary 35-second limit remains for local commands. The application never reissues a player command on ambiguous failure. The public [provider policy](https://github.com/styayur/mzk/blob/v0.1.0-alpha.4/docs/PROVIDER.md) defines the precise limits. No audio download or permanent cache.

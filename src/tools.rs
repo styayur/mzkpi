@@ -1,5 +1,6 @@
 use crate::*;
 use music::Row;
+const NO_MATCH: &str = "no local matches, try /wider or mzk library add";
 use std::{path::PathBuf, process::Stdio, time::Duration};
 
 // The core owns the metadata retry. After it fails, suppress bursts in this
@@ -173,7 +174,7 @@ impl Mzk<'_> {
         }
         if msg["ok"] != true || !msg["result"].is_object() {
             return Err(match msg["error"].as_str() {
-                Some("no_match") => "no local matches, try /wider or mzk library add",
+                Some("no_match") => NO_MATCH,
                 Some("ambiguous") => "ambiguous title, specify Artist — Title",
                 Some("stale") => "library changed, request a new selection",
                 Some("playback_unconfirmed") => "playback unconfirmed, check player status and mpv",
@@ -226,6 +227,7 @@ impl Mzk<'_> {
         q: &str,
         mode: &str,
         recent: &mut Vec<Row>,
+        input: &str,
     ) -> Result<Value> {
         if name == "search_music" {
             let v = self.rpc(json!({"op":"search","query":q,"limit":0})).await?;
@@ -262,7 +264,25 @@ impl Mzk<'_> {
             _ if q.is_empty() => "pure",
             _ => "guided",
         };
-        let v = self.rpc(req).await?;
+        // A sentence-final period is often copied into the title. Prefer a
+        // literal hit. Only an explicit no_match permits a second read.
+        let mut resolved = q;
+        let v = match self.rpc(req).await {
+            Err(NO_MATCH)
+                if name == "play_track"
+                    && q.ends_with(['.', '。'])
+                    && input.trim_end().ends_with(q)
+                    && q.chars().count() > 1
+                    && !input.contains(['《', '“', '"']) =>
+            {
+                resolved = q.strip_suffix(['.', '。']).ok_or(NO_MATCH)?;
+                if resolved.trim().is_empty() || resolved.ends_with(['.', '。']) {
+                    return Err(NO_MATCH);
+                }
+                self.rpc(json!({"op":"direct","query":resolved})).await?
+            }
+            other => other?,
+        };
         let track = &v["track"];
         let field = |k: &str| {
             track[k]
@@ -286,7 +306,7 @@ impl Mzk<'_> {
         let mut result = json!({"strategy":strategy,"total":v["total"].as_u64().ok_or("missing count")?,"relaxed":v["relaxed"]==true});
         if self.dry {
             result["planned"] = json!(name);
-            result["query"] = json!(q);
+            result["query"] = json!(resolved);
             return Ok(result);
         }
         let played = self.rpc(json!({"op":"play","id":row.id})).await?;
@@ -339,7 +359,13 @@ const SPEC: [(&str, &str, bool); 9] = [
 ];
 pub trait Tools {
     fn schema(&self, known_artist: bool) -> Value;
-    async fn call(&self, name: &str, args: Value, recent: &mut Vec<Row>) -> Result<Value>;
+    async fn call(
+        &self,
+        name: &str,
+        args: Value,
+        recent: &mut Vec<Row>,
+        input: &str,
+    ) -> Result<Value>;
 }
 impl Tools for Mzk<'_> {
     fn schema(&self, known_artist: bool) -> Value {
@@ -349,7 +375,13 @@ impl Tools for Mzk<'_> {
  json!({"type":"function","function":{"name":name,"description":desc,"parameters":{"type":"object","properties":props,"required":required,"additionalProperties":false}}})
  }).collect())
     }
-    async fn call(&self, name: &str, args: Value, recent: &mut Vec<Row>) -> Result<Value> {
+    async fn call(
+        &self,
+        name: &str,
+        args: Value,
+        recent: &mut Vec<Row>,
+        input: &str,
+    ) -> Result<Value> {
         let (_, _, allows) = SPEC
             .iter()
             .find(|(n, ..)| *n == name && (*n != "jamendo_music" || self.online))
@@ -395,7 +427,7 @@ impl Tools for Mzk<'_> {
                 "search_music" | "play_track" | "discover_music" | "shuffle_music"
             )
         {
-            return self.select(name, q, mode, recent).await;
+            return self.select(name, q, mode, recent, input).await;
         }
         if name == "search_music" {
             return Ok(json!({"count":self.catalog(q).await?.len()}));

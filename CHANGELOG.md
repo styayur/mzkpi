@@ -1,5 +1,12 @@
 # Changes
 
+## 0.2.1 — Discovery
+
+- Isolate model turns, check literal playback terms, reject out-of-scope calls and finish recognized read requests without another model round.
+- Back off failed Jamendo metadata requests within the session. Keep the original single playback attempt and offline fast path.
+- Add an opt-in four-turn real provider test alongside the seven independent prompts.
+- 隔离旧点播上下文，校验当轮工具调用，对弱网和限流执行会话内冷却。
+
 ## 0.2.0 — Discovery
 
 - Negotiate bounded Jamendo metadata recovery with mzk Alpha 4. Keep the Alpha 3 local interface and Alpha 2 fallback. Do not replay a player command.

@@ -311,3 +311,51 @@ fn local_structured_calls_without_ids() {
     );
     h.join().unwrap();
 }
+
+#[test]
+fn explicit_sampler_keeps_the_filter_and_rejects_other_effects() {
+    for (prompt, tool, want) in [
+        ("Explore jazz", "shuffle_music", "exploration"),
+        ("Shuffle jazz", "discover_music", "guided"),
+    ] {
+        let (d, mut c, h) = server_for(prompt, vec![call(tool, json!({"query":"jazz"}))]);
+        let result = run(c.env("VERSION_TEST", "future").arg("--dry-run"), 0);
+        assert_eq!(result["result"]["strategy"], want);
+        assert_eq!(result["result"]["query"], "jazz");
+        h.join().unwrap();
+        assert!(!d.path().join("effect").exists());
+    }
+    for prompt in [
+        "播放一些爵士乐",
+        "What is the current playback status?",
+        "搜索月",
+        "Explore jazz",
+    ] {
+        let (d, mut c, h) = server_for(prompt, vec![call("play_track", json!({"query":"月"}))]);
+        run(c.env("VERSION_TEST", "future"), 1);
+        h.join().unwrap();
+        assert!(!d.path().join("effect").exists());
+    }
+}
+
+#[test]
+fn title_punctuation_is_only_relaxed_after_a_miss_on_unquoted_text() {
+    for (prompt, err, ok) in [
+        ("Play the song titled 月.", "no_match", true),
+        ("播放《月.》", "no_match", false),
+        ("Play the song titled 月.", "ambiguous", false),
+    ] {
+        let (d, mut c, h) = server_for(prompt, vec![call("play_track", json!({"query":"月."}))]);
+        let result = run(
+            c.env("VERSION_TEST", "future")
+                .env("DIRECT_ERROR", err)
+                .arg("--dry-run"),
+            if ok { 0 } else { 1 },
+        );
+        if ok {
+            assert_eq!(result["result"]["query"], "月");
+        }
+        h.join().unwrap();
+        assert!(!d.path().join("effect").exists());
+    }
+}
