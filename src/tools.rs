@@ -321,16 +321,93 @@ impl Mzk<'_> {
             );
         }
     }
-    pub async fn drift(&self, terms: &[String], far: bool, recent: &mut Vec<Row>) -> Result<Value> {
+    // Never send these local labels or their frequencies to a provider.
+    pub async fn vocabulary(&self) -> Result<Option<Vec<String>>> {
+        let page = self
+            .rpc(json!({"op":"search","query":"","limit":256}))
+            .await?;
+        let total = page["total"].as_u64().ok_or("missing count")?;
+        if total > 256 {
+            return Ok(None);
+        }
+        let rows = page["rows"].as_array().ok_or("invalid catalog")?;
+        if rows.len() != total as usize {
+            return Err("incomplete catalog");
+        }
+        let mut labels = Vec::new();
+        for row in rows {
+            let label = row["label"].as_str().ok_or("invalid catalog label")?;
+            let album = row["album"].as_str().ok_or("invalid album")?;
+            labels.push(format!("{label} {album}").to_lowercase());
+        }
+        Ok(Some(labels))
+    }
+
+    pub async fn drift(
+        &self,
+        terms: &[String],
+        detour: Option<&[String]>,
+        priority: usize,
+        recent: &mut Vec<Row>,
+    ) -> Result<Value> {
         for term in terms {
             self.check_sensitive(term)?;
         }
+        if let Some(cues) = detour
+            && !cues.is_empty()
+        {
+            let mut page = self
+                .rpc(json!({"op":"search","query":"","limit":256}))
+                .await?;
+            if page["total"].as_u64().ok_or("missing count")? <= 256 {
+                let reason = trail::away(&mut page, cues, recent, self.policy.recent_window)?;
+                let (v, _) = trail::draw(&[page], recent, self.policy, 1, &mut rand::rng())?;
+                let mut out = self
+                    .finish(v, "discover_music", "", "drift", recent)
+                    .await?;
+                out["matched"] = json!("");
+                out["sampler"] = json!("detour");
+                out["basis"] = json!(reason);
+                return Ok(out);
+            }
+        }
+        // No partial page may enter the lottery. Large groups retain mzk's
+        // full-library reservoir, including its artist and recency policy.
+        let mut pages = Vec::new();
+        if terms.len() > 1 {
+            for term in terms {
+                let page = self
+                    .rpc(json!({"op":"search","query":term,"limit":256}))
+                    .await?;
+                if page["total"].as_u64().ok_or("missing count")? > 256 {
+                    break;
+                }
+                pages.push(page);
+            }
+            if pages.len() == terms.len() {
+                let (v, index) =
+                    trail::draw(&pages, recent, self.policy, priority, &mut rand::rng())?;
+                let term = &terms[index];
+                let mut out = self
+                    .finish(v.clone(), "discover_music", term, "drift", recent)
+                    .await?;
+                out["matched"] = json!(term);
+                out["union"] = v["union"].clone();
+                out["sampler"] = json!("unique");
+                return Ok(out);
+            }
+        }
         let mut fallback = None;
         let mut selected = None;
-        for term in terms {
+        for (i, term) in terms.iter().enumerate() {
+            if pages.get(i).is_some_and(|p| p["total"] == 0) {
+                continue;
+            }
             let mut req = json!({"op":"sample","query":term});
             self.diversify(&mut req, recent);
-            if far && let Some(row) = recent.last().filter(|r| !r.artist_id.is_empty()) {
+            if detour.is_some()
+                && let Some(row) = recent.last().filter(|r| !r.artist_id.is_empty())
+            {
                 req["without"] = json!(row.artist_id);
             }
             match self.rpc(req).await {
@@ -349,6 +426,7 @@ impl Mzk<'_> {
         let mut out = self
             .finish(v, "discover_music", term, "drift", recent)
             .await?;
+        out["sampler"] = json!("reservoir");
         out["matched"] = json!(term);
         Ok(out)
     }

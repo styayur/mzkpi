@@ -31,5 +31,17 @@ with tempfile.TemporaryDirectory() as folder:
     result = json.loads(run(pi, "--json", "--skill", "music-exploration",
                             "--dry-run", "-p", "帮我探索新的音乐"))["result"]
     assert result["strategy"] == "exploration" and result["total"] == 100
+    from live_terminal import drive
+    prompts = ["/drift 月00 | 月0", "/distance 1", "/drift", "/near",
+               "/drift 月01", "/back", "/trail 2", "/leave", "/back",
+               "/distance 0", "/drift", "/trail clear", "/near", "/random", "/trail"]
+    items = [json.loads(line) for line in drive([pi, "--json", "--dry-run"], prompts, env)]
+    assert len(items) == len(prompts)
+    assert [i for i, v in enumerate(items) if not v["ok"]] == [12]
+    r = [v.get("result") for v in items]
+    assert r[0]["union"] == 100 and r[2]["detour"] and not r[3]["detour"]
+    assert r[5]["current"] == 1 and r[6]["current"] == 2 and r[7]["current"] is None
+    assert r[8]["direction"] == ["月01"] and not r[10]["detour"]
+    assert not r[11]["trail"] and not r[14]["trail"] and r[14]["distance"] == 0.25
     assert run(mzk, "player", "status") == "stopped"
     print(run(pi, "--version"), run(mzk, "--version"), "offline joint smoke passed")

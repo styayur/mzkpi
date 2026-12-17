@@ -1,4 +1,4 @@
-# mzkPi · Assurance
+# mzkPi · Wanderlust
 
 无需模型可用 `/play 完整曲名`、`/search 关键词`、`/pause`、`/resume`、`/stop`、`/status`、`/random`。自然语言请用书名号标明曲名。仅提到 Jamendo 不授权播放。详见[可靠性设计](docs/ASSURANCE.md)。
 
@@ -10,22 +10,28 @@
 
 每次在线请求都需明确提及 Jamendo 或在线播放，并使用 --online 及注册凭据。mzk 的有限恢复失败后，同一用户状态目录下的多个进程共享冷却。连接中断或超时暂停新在线请求 5 秒，限流时暂停 60 秒。并发请求只允许一个进入 mzk，状态目录不可用时退回会话冷却。本地播放仍可用。不会自动重放播放器命令。
 
-## 沿着一个词走，再拐个弯
-
-使用 mzk Alpha 4，进入 mzkpi 交互模式。加 --dry-run 可先预演。
+## 选择偶遇的距离
 
 ```text
 /drift 夜晚
+/distance 0.7
+/drift
 沿着听
 走远点
-沿着听
-/preferences
+/associate 暴雨中的海面
+/trail
+/back
+/near
 /random
 ```
 
-夜晚、雨天、安静、紧张、爵士和钢琴有内置联想。也可用 `/drift 河流 | 海 | ocean` 自定最多四条字面线索。随机决定先试哪个词，所有词都找不到新曲时才允许近期重复。/near 沿着线索听。/far 放开主题，已知上位本地艺术家时排除对方。再用 /near 可以回来。直接输入 /drift 或“随风听”，有线索时四分之一概率走出主题，无线索时全库探索。只匹配曲库文字，不保证听感。JSON 的 total 只统计选中词。
+新线索先在主题内播放。单独输入 /drift 时，按设定概率离开一次，默认 0.25。/near 沿着听，/far 放开主题，已知上一位艺术家时排除对方。曲库不超过 256 首时，还优先选新曲、避开可见线索、跨专辑。只比较文字，不推断听感。
 
-配置模型后试试 `/imagine 暴雨中的海面 | ocean`。模型只收到场景，提供一个联想词，无新命中时再试竖线后的本地词。配置 `"imagine_fallback":true` 也允许格式错误后使用该词。/jamendo jazz 仅在 --online 且有凭据时向 mzk 明确提交查询。/clear 或 /random 清空线索。单次可用 `mzkpi --dry-run -p "/drift 夜晚"`。详见[设计与实验](docs/SERENDIPITY.md)。
+/trail 查看最近八个方向，/trail 2 选择第二个，/back 回到上个方向，/leave 离开主题。切换方向不会自动播放。/trail clear 清空路径，/random 重置会话，--random 仍独立运行。
+
+/drift 支持夜晚、雨天、安静、紧张、爵士、钢琴，或用 `/drift 河流 | 海 | ocean` 自定最多四词。各组不超过 256 首时按 ID 去重，照顾小组。超出则用 mzk 全库抽样。JSON 的 total 是选中词的命中数或绕行候选数。见[设计与实验](docs/WANDERLUST.md)。
+
+/associate 在本机联想。配置模型后可用 `/imagine 暴雨中的海面 | ocean`，只把场景发给模型。本地验证模型建议，可能使用关联词或场景线索。开启 `"imagine_fallback":true` 后，规定的格式错误也可退回竖线后的明确本地词。无命中停止。
 
 ## Granite 本机兼容模式
 

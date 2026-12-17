@@ -1,4 +1,4 @@
-# mzkPi · Assurance
+# mzkPi · Wanderlust
 
 Use `/play Full Title`, `/search text`, `/pause`, `/resume`, `/stop`, `/status` or `/random` for model-free commands. Quote titles in natural language. A bare Jamendo mention grants no permission. Use `/jamendo query` with --online and your client ID. See [Assurance](docs/ASSURANCE.md).
 
@@ -8,22 +8,28 @@ Ask for a song in the terminal. mzkPi translates intent into constrained music t
 
 Quote one exact title or give a short literal search. Ambiguous questions, alternatives and negatives can be rejected, including polite requests. Some unrecognized wording can still produce a wrong plan. Check uncertain requests with --dry-run. After interruption a shared Jamendo deadline may remain for up to 45 seconds from dispatch. A dropped stream may end when the buffer runs out. There is no automatic stream resume.
 
-## Follow a thread
-
-Try this in an interactive session with mzk Alpha 4. Use --dry-run to preview.
+## Choose how far to wander
 
 ```text
 /drift night
+/distance 0.7
+/drift
 /near
 /far
+/associate a storm at sea
+/trail
+/back
 /near
-/preferences
 /random
 ```
 
-Start with a loose association (night, rain, quiet, tension, jazz or piano), or supply up to four literal alternatives with `/drift river | sea | 水`. One term gets the first chance at random. A recent repeat waits until all terms lack fresh matches. /near stays with the thread. /far opens the library, excluding the last known local artist when available. The next /near returns. An unqualified /drift takes an open draw one time in four with a thread, always without one. Matches are text in the catalog, never verified audio properties. JSON total counts the chosen term only.
+A new cue starts on topic. Bare /drift takes a detour with the chosen probability (default 0.25). /near follows the current clues. /far opens the library and excludes the last known artist when available. A complete catalog of up to 256 rows also lets detours prefer fresh tracks outside the visible clues and a different album. Similarity here means shared text. No listening features are inferred.
 
-With a configured model try `/imagine a storm at sea | ocean`. Only the scene goes to the provider for a title keyword. The optional local word is tried after model suggestions. Set `"imagine_fallback":true` to allow it after malformed suggestions too. /jamendo jazz sends your explicit query through mzk only with --online and credentials. No automatic crossover. /clear or /random forgets the thread. One-shot example: `mzkpi --dry-run -p "/drift night"`. See [design and experiments](docs/SERENDIPITY.md).
+Use /trail to see eight recent directions, /trail 2 to select one, /back to step back or /leave to leave the theme. These never play a song. /trail clear forgets directions. /random resets the session. --random remains independent.
+
+Try /drift with night, rain, quiet, tension, jazz or piano, or give up to four alternatives like `/drift river | sea | 水`. Complete cue groups up to 256 each use unique IDs and favor small groups. Larger groups use mzk’s full-library sampler. JSON total refers to the winning group or eligible detour pool. See [design and experiments](docs/WANDERLUST.md).
+
+/associate uses local scene words. With a configured provider try `/imagine a storm at sea | ocean`. Only the scene goes to the model. The client checks suggestions against the library and may use a related keyword or local scene clues. Set `"imagine_fallback":true` to allow the explicit word after | on malformed suggestions too. No match stops the request.
 
 ## First listen
 

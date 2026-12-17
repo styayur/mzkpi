@@ -17,12 +17,18 @@ fn main() {
             println!(r#"{{"api":1,"ok":false,"error":"{err}"}}"#);
             std::process::exit(1)
         }
-        if req.contains(r#""query":"missing""#) {
+        if req.contains(r#""query":"missing""#) && !req.contains("\"search\"") {
             println!(r#"{{"api":1,"ok":false,"error":"no_match"}}"#);
             std::process::exit(1)
         }
         let body = if req.contains("\"capabilities\"") {
             r#"{"version":"future","features":["sample","direct","search","conditional_play","weighted","player","jamendo_retry"]}"#.to_owned()
+        } else if req.contains("\"search\"") {
+            if req.contains(r#""query":"missing""#) {
+                r#"{"rows":[],"total":0}"#.to_owned()
+            } else {
+                format!(r#"{{"rows":[{track}],"total":1}}"#)
+            }
         } else if req.contains("\"play\"") {
             assert!(req.contains(&"a".repeat(64)));
             std::fs::File::create_new("effect").unwrap();
