@@ -1,6 +1,6 @@
 use crate::*;
 use rand::{
-    Rng,
+    Rng, RngExt,
     distr::{Distribution, weighted::WeightedIndex},
 };
 use std::collections::HashMap;
