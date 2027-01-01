@@ -1,16 +1,20 @@
-# Refinement 0.4.1
+# mzk compatibility by release
+
+Use mzk Alpha 4 for the current feature set. Each section below describes the version in its heading. The tool table at the end applies only to the Alpha 2 text adapter.
+
+## Refinement 0.4.1
 
 Unchanged machine-v1. Search uses offsets in steps of 256 up to 1,024 eligible rows. Repeated IDs within a group, changed totals and incomplete pages stop selection. There is no cross-page snapshot. A relaxed repeat may trigger one read with exclude before conditional play. No retry after play.
 
-# Wanderlust 0.4.0
+## Wanderlust 0.4.0
 
 Same mzk Alpha 4, credentials and configuration. Requires machine-v1 search with rows for multi-cue draws, detours and vocabulary. Uses at most 256 rows per search and conditional play. Older Alpha 2 does not support journeys. The JSON sampler is unique, reservoir or detour. union counts distinct candidates before recency. total covers one winning group or the eligible detour tier. No persistent migration.
 
-# Assurance 0.3.1
+## Assurance 0.3.1
 
 No mzk protocol change. New optional boolean imagine_fallback defaults to false. Unclassified prose and bare provider mentions lose playback authority. Use /jamendo with explicit credentials and --online. Local controls bypass inference.
 
-# Discovery / 兼容性
+## Discovery / 兼容性
 
 Prefer mzk Alpha 4. Alpha 3 retains the full local API without network recovery. Other binaries must report matching CLI and machine-v1 versions, api 1 and all six features. Alpha 2 alone uses the older pinned text adapter. The table below is historical for that adapter. For v1, local counts, direct and discovery cover the complete scan. Only an ID returned from a local selection enters play. Replacements are never retried. See [wire contract](https://github.com/styayur/mzk/blob/v0.1.0-alpha.3/docs/MACHINE.md).
 
@@ -40,17 +44,17 @@ Session cooldown is process-local and does not replace the provider's limits. A 
 
 The optional jamendo_retry capability enables MZK_JAMENDO_RETRY=1 only for an authorized mzk p child. The 45-second subprocess limit covers up to two initial lookups, one shared retry and player confirmation. The ordinary 35-second limit remains for local commands. The application never reissues a player command on ambiguous failure. The public [provider policy](https://github.com/styayur/mzk/blob/v0.1.0-alpha.4/docs/PROVIDER.md) defines the precise limits. No audio download or permanent cache.
 
-# Resonance
+## Resonance
 
-Exact allowlist for Alpha 2 and Alpha 3. Alpha 2 rejects mpv builds reporting a leading v, including official Windows v0.42.0. Doctor checks mpv version, IPC and audio options and player status. It cannot establish device output. Dry runs validate local matches or state and check online authorization without starting a stream. The following table describes the retained text adapter.
+Resonance accepted exactly Alpha 2 and Alpha 3. Alpha 2 rejects mpv builds reporting a leading v, including official Windows v0.42.0. Doctor checks mpv version, IPC and audio options and player status. It cannot establish device output. Dry runs validate local matches or state and check online authorization without starting a stream. The following table describes the retained text adapter.
 
-# mzk 0.1.0-alpha.2 only
+## mzk 0.1.0-alpha.2 only
 
 The isolated real Windows CLI returned version mzk 0.1.0-alpha.2, status stopped, the documented empty local message and a tab-separated row with number 1, label 春 — 月 and empty album. Shuffle with that fixture failed for missing mpv. Source confirms display controls including tabs and newlines are stripped from fields. Reject malformed rows and ambiguous direct matches. No stable file handle crosses the CLI. A rescan can race a library edit even after rechecking.
 
-Jamendo search/discover print multiline credits. Track accepts a numeric ID but there is no structured provenance channel. No automatic ID parsing, online browse, track details or next-track API. Jamendo p uses its own fuzzy weighted matching and fallback. Never promise an exact online match. Alpha 1 and unknown versions are refused. Propose upstream versioned JSON pages, immutable references with conditional play, structured errors and explicit feature negotiation.
+Jamendo search/discover print multiline credits. Track accepts a numeric ID but there is no structured provenance channel. No automatic ID parsing, online browse, track details or next-track API. Jamendo p uses its own fuzzy weighted matching and fallback. Never promise an exact online match. Alpha 1 and unknown versions are refused. Those constraints motivated the versioned JSON interface and conditional playback in later releases.
 
-## Tool contract
+### Tool contract
 
 All rows require the exact version above. Arguments are JSON objects. Only the first five tools accept query (a nonblank string up to 256 characters, no controls). Unknown fields or calls, unexpected state, process failure and timeout fail the turn. Changes return planned and query in dry-run.
 

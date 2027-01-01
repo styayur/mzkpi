@@ -1,5 +1,7 @@
 # Wanderlust · 可控的偶遇
 
+本文记录 0.4.0 的实验。下文的一页上限适用于当时的版本。自 [0.4.1](REFINEMENT.md) 起，每组最多读取四页，跨页去重。
+
 从 [Assurance](https://github.com/styayur/mzkpi/releases/tag/v0.3.1) 的 6928e7d 出发。[双平台公开包复验](https://github.com/styayur/mzkpi/actions/runs/50032375417) 与下载后的 SHA256 比对均通过。参考 [Schedl 与 Hauger](https://www.cp.jku.at/research/papers/schedl_etal_IUI_2012.pdf) 对探索与偶遇的讨论、[音乐推荐综述](https://www.mdpi.com/2079-9292/10/13/1555) 的多指标评估和 [beets](https://beets.readthedocs.io/en/stable/plugins/random.html) 的分组随机。未复制项目代码。
 
 ## 路径与距离

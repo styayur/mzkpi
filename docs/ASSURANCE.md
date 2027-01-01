@@ -1,6 +1,6 @@
-# Assurance · 施工与验证
+# Assurance · 播放授权与验证
 
-基线为 [Serendipity](https://github.com/styayur/mzkpi/releases/tag/v0.3.0) 的 74f0775。风险按 R3 处理，涉及播放与外发授权。沿用 [Pi](https://github.com/earendil-works/pi/tree/main/packages/agent) 的工具隔离思路，并参考 [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html) 的工具参数和权限检查。未引入新依赖或修改 mzk。
+基线为 [Serendipity](https://github.com/styayur/mzkpi/releases/tag/v0.3.0) 的 74f0775。这次改动涉及播放和向外部服务发送请求的权限，原风险分级为 R3。沿用 [Pi](https://github.com/earendil-works/pi/tree/main/packages/agent) 的工具隔离思路，并参考 [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html) 的工具参数和权限检查。未引入新依赖或修改 mzk。
 
 ## 操作边界
 
@@ -10,4 +10,4 @@
 
 ## 对照
 
-Windows 模拟 141 条，其中 75 条正例，66 条拒绝或过期调用。v0.3.0 正确计划 75/75，拒绝 52/141，错误计划 14/141。初版候选为 75/75、66/141、0/141。正例模型按脚本返回正确提案。错误指错误计划，未发送真实播放。独立保留集、冻结提交、原生 CI、设备与模型结果见[发行记录](https://github.com/styayur/mzkpi/releases/tag/v0.3.1)。继续研究复杂语句的澄清交互、主题抽样与词汇覆盖。
+Windows 模拟共 141 条。75 条正例中，脚本让模型返回正确提案，两版均生成了 75 个正确计划。其余 66 条要求拒绝或涉及过期调用。v0.3.0 拒绝了 52 条，另有 14 个错误计划。初版候选拒绝了全部 66 条，没有错误计划。测试没有发出真实播放请求。独立保留集、冻结提交、原生 CI、设备与模型结果见[发行记录](https://github.com/styayur/mzkpi/releases/tag/v0.3.1)。继续研究复杂语句的澄清交互、主题抽样与词汇覆盖。

@@ -6,15 +6,16 @@
 
 ## 快速上手
 
-核对 SHA256SUMS，解压 Windows 或 Linux x86-64 包。将 mzkpi、另行安装的 mzk 0.1.0-alpha.4 和 mpv 0.40+ 加入 PATH，也可用 MZKPI_MZK、MZK_MPV 指定后两者的绝对路径。PowerShell 7 示例如下。
+从同一发行页下载 Windows 或 Linux x86-64 压缩包和 `SHA256SUMS`，核对压缩包的 SHA-256 后再解压。将 mzkpi、另行安装的 mzk 0.1.0-alpha.4 和 mpv 0.40+ 加入 PATH，也可用 MZKPI_MZK、MZK_MPV 指定后两者的绝对路径。PowerShell 7 示例如下。
 
 ```powershell
 mzk library add "$HOME/Music"
 mzkpi doctor
+mzkpi --random --dry-run
 mzkpi --random
 ```
 
-上述随机播放无需模型。自然语言模式通过环境变量 OPENAI_API_KEY 获取密钥。使用兼容 Chat Completions 工具调用的网关时，复制 config.example.json，填写含 /v1 的 base_url、model、key_env（只填变量名）、timeout_secs（1–180 秒）、max_rounds（1–12 轮），将 MZKPI_CONFIG 指向副本。仅回环地址允许 HTTP 或空变量名。
+最后两条命令都不需要模型。倒数第二条只检查候选，最后一条才会播放。自然语言模式通过环境变量 OPENAI_API_KEY 获取密钥。使用兼容 Chat Completions 工具调用的网关时，复制 config.example.json，填写含 /v1 的 base_url、model、key_env（只填变量名）、timeout_secs（1–180 秒）、max_rounds（1–12 轮），将 MZKPI_CONFIG 指向副本。仅回环地址允许 HTTP 或空变量名。
 
 ```powershell
 mzkpi config
@@ -24,7 +25,7 @@ mzkpi --json -p "暂停"
 mzkpi
 ```
 
-交互支持 /random, /help、/model、/status、/clear、/exit。每轮只向模型发送当前请求和策略，不回传旧点播。/another 与 /different 在本地继承筛选条件。再次点播请明确歌名。识别为状态或搜索的请求只读，状态提问遇到模型漏调或误调时可退回本地只读查询，JSON 标注 local_status_fallback，不计入模型命中。查状态可直接用 /status。预演可能调用模型和查询曲库，但不会更改播放状态。
+输入 /help 查看交互命令，/model 查看当前模型，/exit 退出。模型收到本次请求和策略。同一轮后续调用还可能带上匹配数或播放器状态，不回传旧点播。/another 与 /different 在本地继承筛选条件。再次点播请明确歌名。识别为状态或搜索的请求只读，状态提问遇到模型漏调或误调时可退回本地只读查询，JSON 标注 local_status_fallback，不计入模型命中。查状态可直接用 /status。预演可能调用模型和查询曲库，但不会更改播放状态。按 Ctrl+C 可取消正在处理的请求，无法撤回已经发出的操作。退出码 0 表示成功，1 表示操作失败，2 表示参数错误，130 表示中断。
 
 交互中可说“随机来一首”“再来一首类似的”（按推断艺术家）“不要刚才那个艺术家”“扩大探索范围”“回到完全随机”。艺术家条件仅用于当前请求。用 /preferences 查看短期状态，/clear 清除。不会自动保存偏好。可选 JSON 策略调整去重窗口及多样性。
 
