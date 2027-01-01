@@ -1,20 +1,20 @@
-# 0.4.1 — Refinement
+# Changes
+
+## 0.4.1 — Refinement
 
 Preserve complete groups across page boundaries, avoid immediate repeats when exhausted and keep failed widening from losing direction. Clarify ambiguous commands. No dependency changes.
 
 跨页去重与绕行，减少耗尽后的连播，扩大范围失败时保留原方向，含糊请求给出澄清选项。
 
-# 0.4.0 — Wanderlust
+## 0.4.0 — Wanderlust
 
 Set detour probability, revisit session directions and explore local words. Deduplicate complete cue groups. Keep independent native shuffle.
 增加漫游距离、路径回访、本地联想和有界候选集去重，保留独立随机。
 
-# 0.3.1 — Assurance
+## 0.3.1 — Assurance
 
 Require complete current-turn arguments, reject ambiguous intents, add local commands and opt-in suggestion recovery. Explicit Jamendo playback replaces implicit keyword authorization.
 收紧当前轮授权，增加确定性命令和可选本地降级。
-
-# Changes
 
 ## 0.3.0 — Serendipity
 

@@ -6,7 +6,7 @@ Ask for a song in the terminal. mzkPi translates intent into constrained music t
 
 ## First listen
 
-Extract the Windows or Linux x86-64 archive, compare its SHA-256 with SHA256SUMS, and put the binary on PATH. Alternatively use stable Rust and native build tools with `cargo build --locked --release`. Install mzk **0.1.0-alpha.4** and mpv **0.40+** separately on absolute PATH entries or set absolute MZKPI_MZK and MZK_MPV paths.
+Download the Windows or Linux x86-64 archive and `SHA256SUMS` from the same release. Check the archive’s SHA-256 before extracting it, then put the binary on PATH. Alternatively use stable Rust and native build tools with `cargo build --locked --release`. Install mzk **0.1.0-alpha.4** and mpv **0.40+** separately on absolute PATH entries or set absolute MZKPI_MZK and MZK_MPV paths.
 
 ```powershell
 mzk library add "$HOME/Music"
@@ -25,7 +25,7 @@ mzkpi --skill music-exploration -p "Explore local jazz"
 mzkpi
 ```
 
-Interactive commands are /random, /help, /model, /status, /clear and /exit. Each model turn receives only the current request and strategy. Use /another or /different to reuse the local filter. Repeat the full title for a new direct request. Status and search intents are read-only when recognized. For recognized status questions, a missing or unrelated call can fall back to a local status read, marked local_status_fallback in JSON. Use /status for deterministic status. Ctrl+C cancels pending work. JSON emits one object per result with ok and result or error. Exit 0 success, 1 operation, 2 parse error, 130 interruption. Dry runs may contact the model and read the library. They never verify playback.
+Interactive commands are /random, /help, /model, /status, /clear and /exit. The model receives the current request and strategy. Follow-up calls in the same turn can include result counts or player states. Use /another or /different to reuse the local filter. Repeat the full title for a new direct request. Status and search intents are read-only when recognized. For recognized status questions, a missing or unrelated call can fall back to a local status read, marked local_status_fallback in JSON. Use /status for deterministic status. Ctrl+C cancels pending work. JSON emits one object per result with ok and result or error. Exit 0 success, 1 operation, 2 parse error, 130 interruption. Dry runs may contact the model and read the library. They never verify playback.
 
 Use `/play Full Title`, `/search text`, `/pause`, `/resume`, `/stop`, `/status` or `/random` for model-free commands. Quote titles in natural language. A bare Jamendo mention grants no permission. Use `/jamendo query` with --online and your client ID. See [Assurance](docs/ASSURANCE.md).
 
@@ -70,7 +70,7 @@ This opt-in mode can accept one complete JSON call array for a named tool on a r
 
 ## Online recovery
 
-With --online, a registered JAMENDO_CLIENT_ID and mzk Alpha 4, the lookup may retry a transient metadata failure once before playback. Rate limits and provider rejections stop the operation. On an unconfirmed stream, check mzk player status before trying again. There is no automatic replay. Processes sharing a writable user state directory coordinate one pending Jamendo playback request at a time. A transient failure holds new requests for five seconds and rate limits for one minute. A process without usable shared state retains session cooldown. See [storage and recovery](docs/MZK_COMPATIBILITY.md). Local playback remains available. Explicitly mention Jamendo or online playback in each request. mzkpi doctor reports jamendo_recovery_supported separately from authorization.
+With --online, a registered JAMENDO_CLIENT_ID and mzk Alpha 4, the lookup may retry a transient metadata failure once before playback. Rate limits and provider rejections stop the operation. On an unconfirmed stream, check mzk player status before trying again. There is no automatic replay. Processes sharing a writable user state directory coordinate one pending Jamendo playback request at a time. A transient failure holds new requests for five seconds and rate limits for one minute. A process without usable shared state retains session cooldown. See [storage and recovery](docs/MZK_COMPATIBILITY.md). Local playback remains available. For an unambiguous request, use `/jamendo` followed by the search terms. Mentioning the service alone does not authorize playback. mzkpi doctor reports jamendo_recovery_supported separately from authorization.
 
 ## Selection
 
